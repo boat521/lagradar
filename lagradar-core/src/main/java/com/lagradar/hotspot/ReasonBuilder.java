@@ -1,0 +1,162 @@
+/*
+ * Copyright 2026 the Lag Radar authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.lagradar.hotspot;
+
+import com.lagradar.census.BlockEntityCategory;
+import com.lagradar.census.CategoryCounts;
+import com.lagradar.census.EntityCategory;
+import com.lagradar.config.LagRadarConfig;
+import com.lagradar.text.Texts;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Turns measurements into explanations, each labelled with what it actually proves.
+ *
+ * <p>Every string produced here is written to survive being read by a sceptical
+ * server admin who has been told before that their mob farm was the problem when it
+ * was not. Nothing claims causation. Growth is described as having happened
+ * alongside the slowdown, never as having produced it.
+ *
+ * <p>Reasons come out in a fixed order — measurements first, then temporal
+ * coincidence, then general patterns — so the strongest evidence leads and output is
+ * stable between runs.
+ */
+public final class ReasonBuilder {
+
+    /** Below this, a category is not worth a line of its own. */
+    private static final int MENTION_THRESHOLD = 25;
+
+    /** Hopper count above which the known-pattern note is worth showing. */
+    private static final int DENSE_HOPPER_THRESHOLD = 80;
+
+    private static final int DENSE_VILLAGER_THRESHOLD = 40;
+
+    private final LagRadarConfig config;
+    private final HotspotScorer scorer;
+
+    public ReasonBuilder(LagRadarConfig config) {
+        this.config = config;
+        this.scorer = new HotspotScorer(config);
+    }
+
+    /**
+     * Builds the evidence list for an area.
+     *
+     * @param previousWeighted this area's weighted cost last census pass
+     * @param grewNearOnset    whether that growth coincided with the slowdown starting
+     * @param serverMedian     typical weighted cost of a chunk on this server
+     */
+    public List<Reason> build(
+            Hotspot hotspot,
+            double previousWeighted,
+            boolean grewNearOnset,
+            double serverMedian) {
+        List<Reason> reasons = new ArrayList<>(4);
+        CategoryCounts counts = hotspot.counts();
+
+        addObservedCounts(reasons, hotspot, counts, serverMedian);
+        addGrowthEvidence(reasons, hotspot, previousWeighted, grewNearOnset);
+        addKnownPatterns(reasons, counts);
+
+        return List.copyOf(reasons);
+    }
+
+    private void addObservedCounts(
+            List<Reason> reasons, Hotspot hotspot, CategoryCounts counts, double serverMedian) {
+        List<String> parts = new ArrayList<>(3);
+        for (EntityCategory category : EntityCategory.values()) {
+            int count = counts.of(category);
+            if (count >= MENTION_THRESHOLD) {
+                parts.add(Texts.numberText(count) + " " + category.displayName().toLowerCase(Locale.ROOT));
+            }
+        }
+        for (BlockEntityCategory category : BlockEntityCategory.values()) {
+            int count = counts.of(category);
+            if (count >= MENTION_THRESHOLD) {
+                parts.add(Texts.numberText(count) + " " + category.displayName().toLowerCase(Locale.ROOT));
+            }
+        }
+
+        if (parts.isEmpty()) {
+            return;
+        }
+
+        String area = hotspot.chunkCount() == 1
+                ? "in 1 chunk"
+                : "across " + hotspot.chunkCount() + " chunks";
+        reasons.add(Reason.observed(String.join(", ", parts) + " " + area));
+
+        double weighted = scorer.weightedCost(counts);
+        double density = weighted / Math.max(serverMedian, 1.0) / Math.max(hotspot.chunkCount(), 1);
+        if (density >= 3.0) {
+            reasons.add(Reason.observed(String.format(Locale.ROOT,
+                    "About %.0fx the load of a typical chunk on this server", density)));
+        }
+    }
+
+    private void addGrowthEvidence(
+            List<Reason> reasons, Hotspot hotspot, double previousWeighted, boolean grewNearOnset) {
+        if (previousWeighted <= 0.0) {
+            return;
+        }
+        double weighted = scorer.weightedCost(hotspot.counts());
+        double factor = HotspotScorer.growthFactor(weighted, previousWeighted);
+        if (factor < 1.5) {
+            // A static cluster gets no temporal evidence at all. It cannot be
+            // correlated with a change if it did not change.
+            return;
+        }
+
+        String magnitude = String.format(Locale.ROOT, "%.1fx", factor);
+        if (grewNearOnset) {
+            reasons.add(Reason.correlated(
+                    "This area grew " + magnitude + " shortly before performance degraded"));
+        } else {
+            reasons.add(Reason.observed("This area has grown " + magnitude + " since the last check"));
+        }
+    }
+
+    private void addKnownPatterns(List<Reason> reasons, CategoryCounts counts) {
+        int hoppers = counts.of(BlockEntityCategory.HOPPER);
+        if (hoppers >= DENSE_HOPPER_THRESHOLD) {
+            reasons.add(Reason.knownPattern(
+                    "Hoppers poll for items every tick whether or not anything is moving, "
+                            + "so dense hopper arrays cost the same when idle"));
+        }
+
+        int villagers = counts.of(EntityCategory.VILLAGER);
+        if (villagers >= DENSE_VILLAGER_THRESHOLD) {
+            reasons.add(Reason.knownPattern(
+                    "Villagers are among the most expensive entities to tick, because of "
+                            + "brain and workstation processing"));
+        }
+
+        int items = counts.of(EntityCategory.ITEM);
+        if (items >= 1000) {
+            reasons.add(Reason.knownPattern(
+                    "Large numbers of dropped items are a common source of tick cost, "
+                            + "especially when they cannot stack together"));
+        }
+
+        int minecarts = counts.of(EntityCategory.MINECART);
+        if (minecarts >= 30) {
+            reasons.add(Reason.knownPattern(
+                    "Hopper minecarts in particular check for items continuously"));
+        }
+    }
+}
