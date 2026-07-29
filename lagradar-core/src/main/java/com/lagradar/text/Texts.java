@@ -97,9 +97,19 @@ public final class Texts {
      * a flat line rather than dividing by zero.
      */
     public static LrText sparkline(double[] values, double warnAt, double severeAt) {
-        if (values == null || values.length == 0) {
+        return sparkline(values, warnAt, severeAt, MAX_SPARKLINE_WIDTH);
+    }
+
+    /** Widest sparkline that still fits comfortably in a default chat window. */
+    private static final int MAX_SPARKLINE_WIDTH = 30;
+
+    public static LrText sparkline(double[] raw, double warnAt, double severeAt, int maxWidth) {
+        if (raw == null || raw.length == 0) {
             return LrText.empty();
         }
+        // Decimate rather than truncate, so a 15-minute series still shows its whole
+        // shape instead of only its most recent quarter.
+        double[] values = decimate(raw, maxWidth);
 
         double min = Double.MAX_VALUE;
         double max = -Double.MAX_VALUE;
@@ -118,6 +128,24 @@ public final class Texts {
                     thresholdColor(value, warnAt, severeAt)));
         }
         return LrText.concat(glyphs);
+    }
+
+    /** Averages the series down to at most {@code maxWidth} buckets. */
+    private static double[] decimate(double[] values, int maxWidth) {
+        if (values.length <= maxWidth) {
+            return values;
+        }
+        double[] out = new double[maxWidth];
+        for (int i = 0; i < maxWidth; i++) {
+            int from = (int) ((long) i * values.length / maxWidth);
+            int to = (int) ((long) (i + 1) * values.length / maxWidth);
+            double sum = 0.0;
+            for (int j = from; j < Math.max(to, from + 1); j++) {
+                sum += values[Math.min(j, values.length - 1)];
+            }
+            out[i] = sum / Math.max(1, Math.max(to, from + 1) - from);
+        }
+        return out;
     }
 
     private static LrColor thresholdColor(double value, double warnAt, double severeAt) {

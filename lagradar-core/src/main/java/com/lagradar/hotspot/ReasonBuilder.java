@@ -104,8 +104,13 @@ public final class ReasonBuilder {
         double weighted = scorer.weightedCost(counts);
         double density = weighted / Math.max(serverMedian, 1.0) / Math.max(hotspot.chunkCount(), 1);
         if (density >= 3.0) {
-            reasons.add(Reason.observed(String.format(Locale.ROOT,
-                    "About %.0fx the load of a typical chunk on this server", density)));
+            // Past a certain point the exact multiple stops carrying information and
+            // starts reading as noise, so it is described rather than printed.
+            String comparison = density >= 100.0
+                    ? "Far more loaded than a typical chunk on this server"
+                    : String.format(Locale.ROOT,
+                            "About %.0fx the load of a typical chunk on this server", density);
+            reasons.add(Reason.observed(comparison));
         }
     }
 

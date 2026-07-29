@@ -50,7 +50,10 @@ public record Incident(
 
     public Incident {
         triggers = List.copyOf(triggers);
-        conditionsAtOnset = Map.copyOf(conditionsAtOnset);
+        // LinkedHashMap, not Map.copyOf: the onset conditions are written in a
+        // deliberate reading order and Map.copyOf does not preserve it.
+        conditionsAtOnset = java.util.Collections.unmodifiableMap(
+                new java.util.LinkedHashMap<>(conditionsAtOnset));
         contributors = List.copyOf(contributors);
     }
 
