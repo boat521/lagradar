@@ -1,0 +1,196 @@
+#
+#  Lag Radar
+#  Find what's causing the lag.
+#
+#  Every setting below already has a sensible default. You only need to change
+#  something here if Lag Radar is too chatty or not sensitive enough for your
+#  server. If you break something, delete this file and it will be recreated.
+#
+#  Lag Radar makes no outbound network connections at all unless you fill in a
+#  Discord webhook URL below. There is no usage tracking and no update checker.
+#
+
+config-version: 1
+
+thresholds:
+  # Lag Radar also learns your server's own normal speed and compares against
+  # that, so these numbers act as an outer limit rather than the whole rule.
+  # A server that normally runs at 35ms will not be flagged just for running
+  # at 35ms.
+
+  # Average milliseconds per tick that counts as a problem.
+  # A tick has 50ms of budget, so anything above 50 means your server cannot
+  # keep up and players will notice.
+  mspt-enter: 45.0
+
+  # Drops back to healthy below this. Kept lower than mspt-enter on purpose:
+  # the gap is what stops alerts flickering on and off around the threshold.
+  mspt-exit: 35.0
+
+  # How long the problem must last before it is treated as real, in seconds.
+  # Raising this makes Lag Radar slower to react but harder to annoy.
+  mspt-duration: 15
+
+  # Also flag when tick time reaches this multiple of the server's own normal.
+  # This is what lets one set of defaults suit both a small survival world and
+  # a busy network. Set to a large number to disable and use only mspt-enter.
+  mspt-baseline-multiplier: 2.0
+
+  # TPS below this counts as degraded. 20 is the maximum.
+  tps-enter: 18.0
+  tps-exit: 19.0
+  tps-duration: 20
+
+  # A single tick longer than this is a "spike".
+  # One spike on its own is only ever recorded as a notice, never alerted on,
+  # because occasional spikes are normal (world saves, garbage collection).
+  spike-ms: 150.0
+
+  # This many spikes inside the window below is treated as a real problem.
+  # A cluster of spikes is something players actually feel, even when the
+  # average tick time looks perfectly healthy.
+  spike-storm-count: 5
+  spike-storm-window: 60
+
+  # "Sudden change" detection: tick time stepping up to a new, worse level.
+  # Both conditions must be met, so a 3ms to 6ms doubling is ignored.
+  sudden-change-ratio: 1.6
+  sudden-change-absolute-ms: 15.0
+  sudden-change-duration: 20
+
+  # Memory pressure needs BOTH a full heap and heavy garbage collection.
+  # A large heap being collected calmly is a server using the memory you gave
+  # it, not a server in trouble.
+  memory-heap-fraction: 0.85
+  memory-gc-fraction: 0.15
+  memory-duration: 60
+
+alerts:
+  # Turn all alerts off. Detection and history still run; you just have to
+  # look at /lagradar yourself.
+  enabled: true
+
+  # Also print alerts to the server console and log.
+  console: true
+
+  # Minimum gap between alerts at the same severity, in seconds.
+  # Alerts about a problem getting worse, and about it ending, always get
+  # through regardless of this.
+  cooldown: 300
+
+  # Hard cap on alerts per hour, whatever else happens.
+  max-per-hour: 6
+
+  # Optional Discord webhook. This is the ONLY thing in Lag Radar that ever
+  # makes a network connection, and it does nothing until you paste a URL here.
+  webhook-enabled: false
+  webhook-url: ""
+  webhook-timeout: 5
+
+diagnostics:
+  # How often Lag Radar counts entities and block entities, in seconds.
+  # Lower means fresher hotspot data and slightly more work. Raising this to
+  # 60 is perfectly safe on a very large server.
+  census-interval: 20
+
+  # While your server is struggling, count more often, so the hotspot data
+  # recorded during an incident is actually useful afterwards.
+  census-interval-degraded: 5
+
+  # Maximum time per tick Lag Radar will spend counting, in milliseconds.
+  # This is a hard cap, not a target. Lag Radar spreads the work across many
+  # ticks rather than exceeding it, which is why it cannot cause a lag spike
+  # itself no matter how large your world is.
+  census-budget-ms: 1.5
+
+  # How many individual chunks to remember per world when looking for
+  # hotspots. Higher uses slightly more memory and finds smaller clusters.
+  top-chunks-per-world: 64
+
+  # Measure and report Lag Radar's own overhead in /lagradar status, so you
+  # can check our claims rather than take our word for it.
+  self-cost-tracking: true
+
+history:
+  # How much recent performance history to keep, in seconds. 900 is 15 minutes.
+  stats-retention: 900
+
+  # How many past incidents to keep, and for how long.
+  max-incidents: 50
+  max-incident-age-days: 7
+
+  # How often to record suspicious areas while an incident is happening.
+  hotspot-snapshot-interval: 30
+
+  # How long the server must stay healthy before an incident is considered
+  # over. Stops one rough patch being recorded as several separate incidents.
+  incident-exit-seconds: 60
+
+hotspots:
+  # How many suspicious areas to show at once.
+  limit: 5
+
+  # Areas scoring below this are not worth mentioning.
+  min-score: 25.0
+
+  # Maximum size of a merged area, in chunks. Adjacent busy chunks are grouped
+  # into one area so a single farm reads as one place rather than nine rows.
+  max-cluster-span: 8
+
+  # How much extra weight to give an area that is growing. This is the single
+  # most useful signal available: a farm that has sat there for months is
+  # rarely why things changed ten minutes ago, but one that just appeared
+  # might be. Set to 0 to rank purely on size.
+  growth-weight: 3.0
+
+  # Extra weight when the growth lines up with when performance changed.
+  onset-coincidence-multiplier: 1.5
+
+  # Contributors with weaker evidence than this are not shown at all.
+  # Lag Radar would rather say "no clear contributor" than name a suspect it
+  # cannot support.
+  min-confidence: 0.25
+
+  # Rough per-entity tick cost, used for ranking. These are relative weights,
+  # not milliseconds. Villagers are highest because their brain and
+  # workstation processing genuinely costs far more than ordinary mob AI.
+  entity-weights:
+    item: 1.0
+    hostile: 0.9
+    passive: 0.5
+    villager: 2.5
+    minecart: 1.4
+    projectile: 0.5
+    xp-orb: 0.7
+    display: 0.1
+    other: 0.2
+
+  # Same, for block entities. Hoppers are highest because they check for items
+  # every tick whether or not anything is moving.
+  block-entity-weights:
+    hopper: 2.0
+    spawner: 1.2
+    furnace-like: 0.5
+    brewing: 0.4
+    chest-like: 0.05
+    other: 0.02
+
+reports:
+  # Remove player names, IP addresses and file paths from generated reports.
+  # On by default because these reports are meant to be pasted into public
+  # Discord servers and GitHub issues.
+  redact: true
+
+  write-markdown: true
+  write-json: true
+
+  # How many past reports to keep on disk.
+  max-stored: 20
+
+logging:
+  # Verbose internal logging. Off by default: excessive logging is itself a
+  # performance problem, and this tool exists to reduce those.
+  debug: false
+
+  # Log a line when an incident opens and closes.
+  log-incidents: true
