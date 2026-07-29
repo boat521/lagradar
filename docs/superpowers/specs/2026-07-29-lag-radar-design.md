@@ -6,6 +6,32 @@
 
 ---
 
+## 0. Locked Decisions
+
+| Decision | Value |
+|---|---|
+| Display name | **Lag Radar** (with a space) — used in all human-facing text, docs, and the Modrinth listing |
+| Technical identifiers | Paper plugin name `LagRadar`; Fabric mod id `lagradar`; Java package `com.lagradar` |
+| Data directory | Paper `plugins/LagRadar/`; Fabric `config/lagradar/` |
+| Commands | `/lagradar`, aliases `/lr` and `/radar` |
+| Licence | **Apache 2.0** |
+| Target audience | All server types — defaults are baseline-relative rather than tuned to one server style |
+| Alert audience | Administrators and console only; never broadcast to ordinary players |
+| Telemetry | **None.** No bStats, no update checker, no outbound call of any kind |
+| Repository | Public GitHub repo, created and pushed **after** the project builds and passes testing |
+
+**Zero outbound network calls** is a product guarantee, not merely a default. The only network
+activity Lag Radar can ever perform is the Discord webhook, which is disabled until an
+administrator supplies their own URL. For a tool that reads server internals, this is worth more
+than usage analytics.
+
+Because the product must suit every server type, thresholds are **relative to each server's own
+observed baseline** wherever possible, rather than fixed absolute numbers. The absolute values in
+§5 act as outer bounds and safety rails; the baseline comparison is what makes the same defaults
+sensible on both a four-player survival world and a three-hundred-player network.
+
+---
+
 ## 1. Product Definition
 
 Lag Radar is a server-side performance **diagnostics** tool for Minecraft. It answers five
@@ -636,7 +662,7 @@ Authorised by the user, including EULA acceptance for local test servers only:
 ```
 README.md            Leads with: "Your server is lagging. Lag Radar helps you find out why."
 CHANGELOG.md         Keep a Changelog format, semantic versioning
-LICENSE              MIT
+LICENSE              Apache 2.0
 docs/INSTALLATION.md
 docs/CONFIGURATION.md   every key, its default, and its performance cost
 docs/COMMANDS.md        every command with real example output
@@ -665,3 +691,4 @@ Deliberately excluded to keep the product focused, per the "do not overcomplicat
 - Automatic remediation of any kind
 - Historical database beyond the bounded JSON files
 - Bundled internationalisation (strings are centralised to make it possible later)
+- Usage analytics (bStats) and update checking — excluded deliberately, see §0
