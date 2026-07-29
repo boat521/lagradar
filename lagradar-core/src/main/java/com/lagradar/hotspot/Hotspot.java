@@ -18,6 +18,7 @@ package com.lagradar.hotspot;
 import com.lagradar.census.CategoryCounts;
 import com.lagradar.platform.ChunkKey;
 import com.lagradar.platform.WorldRef;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -28,19 +29,35 @@ import java.util.List;
  * on the screen and tells the reader nothing they could not work out from one row.
  *
  * @param chunkSpan how many chunks across the merged area is
+ * @param members   the exact chunks merged into this area. Kept so the previous
+ *                  census pass can be summed over precisely the same chunks; a
+ *                  bounding-box approximation would both miss members of an
+ *                  irregularly shaped build and count neighbours that are not part
+ *                  of it, corrupting the growth comparison.
  * @param score     ranking score; comparable within one report, not an absolute unit
  */
 public record Hotspot(
         WorldRef world,
         ChunkKey center,
         int chunkSpan,
-        int chunkCount,
+        List<ChunkKey> members,
         double score,
         CategoryCounts counts,
         List<Reason> reasons) {
 
     public Hotspot {
+        members = List.copyOf(members);
         reasons = List.copyOf(reasons);
+    }
+
+    /** Convenience for a single-chunk area. */
+    public static Hotspot single(
+            WorldRef world, ChunkKey chunk, double score, CategoryCounts counts, List<Reason> reasons) {
+        return new Hotspot(world, chunk, 1, List.of(chunk), score, counts, reasons);
+    }
+
+    public int chunkCount() {
+        return members.size();
     }
 
     /** Approximate block coordinates at the centre, for an admin to teleport to. */
@@ -63,6 +80,19 @@ public record Hotspot(
     }
 
     public Hotspot withReasons(List<Reason> newReasons) {
-        return new Hotspot(world, center, chunkSpan, chunkCount, score, counts, newReasons);
+        return new Hotspot(world, center, chunkSpan, members, score, counts, newReasons);
+    }
+
+    public Hotspot withScore(double newScore) {
+        return new Hotspot(world, center, chunkSpan, members, newScore, counts, reasons);
+    }
+
+    /** Sums a per-chunk value across exactly this area's members. */
+    public double sumOverMembers(java.util.function.ToDoubleFunction<ChunkKey> valueOf) {
+        double total = 0.0;
+        for (ChunkKey member : new ArrayList<>(members)) {
+            total += valueOf.applyAsDouble(member);
+        }
+        return total;
     }
 }

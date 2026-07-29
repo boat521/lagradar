@@ -62,6 +62,7 @@ public final class CensusCursor {
 
     private int chunksProcessedLastTick;
     private long totalChunksScannedThisPass;
+    private long lastPassCompletedMillis;
 
     public CensusCursor(PlatformBridge bridge, LagRadarConfig config, LongSupplier nanoClock) {
         this(bridge, config, nanoClock, System::currentTimeMillis);
@@ -84,20 +85,31 @@ public final class CensusCursor {
     }
 
     /**
-     * Does up to {@code budgetNanos} of census work.
+     * Does up to {@code budgetNanos} of census work, starting a new pass only once
+     * {@code intervalMillis} has elapsed since the last one completed.
+     *
+     * <p>The interval gate is essential, not cosmetic. Without it the cursor begins a
+     * fresh pass the instant one finishes, so it spends its full budget on every tick
+     * forever rather than the configured slice of the time — and the per-chunk
+     * history that growth comparison depends on collapses to a few seconds.
      *
      * @return true when this call completed a full pass across all worlds
      */
-    public boolean tick(long budgetNanos) {
-        long deadline = nanoClock.getAsLong() + budgetNanos;
+    public boolean tick(long budgetNanos, long intervalMillis) {
         chunksProcessedLastTick = 0;
 
         if (passWorlds.isEmpty()) {
+            long now = millisClock.getAsLong();
+            if (lastPassCompletedMillis > 0L && now - lastPassCompletedMillis < intervalMillis) {
+                return false;
+            }
             beginPass();
             if (passWorlds.isEmpty()) {
                 return false;
             }
         }
+
+        long deadline = nanoClock.getAsLong() + budgetNanos;
 
         double[] entityWeights = config.hotspots().entityWeightArray();
         double[] blockWeights = config.hotspots().blockEntityWeightArray();
@@ -147,7 +159,7 @@ public final class CensusCursor {
         for (WorldRef world : passWorlds) {
             WorldBuilder existing = inProgress.get(world);
             if (existing != null) {
-                existing.beginPass();
+                existing.beginPass(lastPassCompletedMillis);
                 carried.put(world, existing);
             }
         }
@@ -166,8 +178,9 @@ public final class CensusCursor {
             }
         }
 
+        lastPassCompletedMillis = millisClock.getAsLong();
         latest = new CensusResult(worlds, (int) totalChunksScannedThisPass,
-                millisClock.getAsLong(), median(allChunkWeights));
+                lastPassCompletedMillis, median(allChunkWeights));
 
         // Rollover deliberately happens in beginPass rather than here, so the
         // just-published result's TopChunks stay intact while views read them.
@@ -201,8 +214,8 @@ public final class CensusCursor {
             this.topChunks = new TopChunks(capacity);
         }
 
-        void beginPass() {
-            topChunks.rollover();
+        void beginPass(long completedAtMillis) {
+            topChunks.rollover(completedAtMillis);
             counts = CategoryCounts.empty();
             chunkWeights = new ArrayList<>();
             chunksScanned = 0;

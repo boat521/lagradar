@@ -56,7 +56,9 @@ class CausalLanguageTest {
     private static final WorldRef WORLD = new WorldRef("world", "overworld");
 
     private static Hotspot hotspot(CategoryCounts counts, List<Reason> reasons) {
-        return new Hotspot(WORLD, new ChunkKey(-26, 73), 2, 4, 9000.0, counts, reasons);
+        return new Hotspot(WORLD, new ChunkKey(-26, 73), 2,
+                List.of(new ChunkKey(-26, 73), new ChunkKey(-25, 73),
+                        new ChunkKey(-26, 74), new ChunkKey(-25, 74)), 9000.0, counts, reasons);
     }
 
     private static CategoryCounts busyChunk() {

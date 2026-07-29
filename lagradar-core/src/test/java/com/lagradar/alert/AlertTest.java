@@ -38,7 +38,9 @@ class AlertTest {
     private static Contributor growingFarm() {
         CategoryCounts counts = CategoryCounts.empty();
         counts.addEntities(EntityCategory.ITEM, 3412);
-        Hotspot hotspot = new Hotspot(WORLD, new ChunkKey(-26, 73), 2, 4, 9000.0, counts,
+        Hotspot hotspot = new Hotspot(WORLD, new ChunkKey(-26, 73), 2,
+                List.of(new ChunkKey(-26, 73), new ChunkKey(-25, 73),
+                        new ChunkKey(-26, 74), new ChunkKey(-25, 74)), 9000.0, counts,
                 List.of(Reason.correlated("This area grew 8.5x shortly before performance degraded")));
         return Contributor.spatial(hotspot, 0.82);
     }

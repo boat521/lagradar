@@ -59,12 +59,14 @@ public final class HotspotScorer {
     }
 
     /**
-     * @param serverMedianWeighted typical weighted cost of a loaded chunk
+     * @param chunkCount           how many chunks the area spans
+     * @param serverMedianWeighted typical weighted cost of a single loaded chunk
      * @param previousWeighted     this area's weighted cost on the previous census pass
      * @param grewNearOnset        whether the growth lines up with when performance changed
      */
     public double score(
             CategoryCounts counts,
+            int chunkCount,
             double serverMedianWeighted,
             double previousWeighted,
             boolean grewNearOnset) {
@@ -73,24 +75,36 @@ public final class HotspotScorer {
             return 0.0;
         }
         return weighted
-                * density(weighted, serverMedianWeighted)
+                * density(weighted, chunkCount, serverMedianWeighted)
                 * growth(weighted, previousWeighted)
                 * (grewNearOnset ? config.hotspots().onsetCoincidenceMultiplier() : 1.0);
     }
 
-    double density(double weighted, double serverMedianWeighted) {
-        return Math.clamp(weighted / Math.max(serverMedianWeighted, 1.0), MIN_DENSITY, MAX_DENSITY);
+    /**
+     * How concentrated the area is, relative to an ordinary chunk on this server.
+     *
+     * <p>Measured <b>per chunk</b>. Comparing an eight-chunk cluster's total against a
+     * one-chunk median would reward size twice — once through the weighted total and
+     * again through the ratio — and promote any large stretch of ordinary terrain into
+     * a hotspot.
+     */
+    double density(double weighted, int chunkCount, double serverMedianWeighted) {
+        double perChunk = weighted / Math.max(chunkCount, 1);
+        return Math.clamp(perChunk / Math.max(serverMedianWeighted, 1.0), MIN_DENSITY, MAX_DENSITY);
     }
 
     /**
      * Growth multiplier.
      *
-     * <p>An area with no prior record is treated as new, which is the honest reading:
-     * it either did not exist or was not notable enough to retain last pass.
+     * <p>An area with no prior record scores neutrally rather than as brand new. It
+     * might have just appeared, or it might simply have fallen below the retention
+     * cutoff last pass — and there is no way to tell which. Treating absence of
+     * evidence as evidence of newness is exactly the overclaiming this product exists
+     * to avoid, and on the first census after startup it would flag the whole world.
      */
     double growth(double weighted, double previousWeighted) {
         if (previousWeighted <= 0.0) {
-            return 1.0 + config.hotspots().growthWeight();
+            return 1.0;
         }
         double relativeIncrease = (weighted - previousWeighted) / previousWeighted;
         return 1.0 + Math.clamp(relativeIncrease, 0.0, config.hotspots().growthWeight());

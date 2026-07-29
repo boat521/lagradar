@@ -58,8 +58,8 @@ class HotspotTest {
         // very well might be, and that is what an admin needs pointed out.
         HotspotScorer scorer = new HotspotScorer(CONFIG);
 
-        double staticBig = scorer.score(items(3000), 200.0, 3000.0, false);
-        double growingSmaller = scorer.score(items(1500), 200.0, 200.0, true);
+        double staticBig = scorer.score(items(3000), 1, 200.0, 3000.0, false);
+        double growingSmaller = scorer.score(items(1500), 1, 200.0, 200.0, true);
 
         assertTrue(growingSmaller > staticBig,
                 "growing 1500 (" + growingSmaller + ") should outrank static 3000 (" + staticBig + ")");
@@ -68,16 +68,16 @@ class HotspotTest {
     @Test
     void villagersOutweighPassiveMobsPerEntity() {
         HotspotScorer scorer = new HotspotScorer(CONFIG);
-        assertTrue(scorer.score(of(EntityCategory.VILLAGER, 100), 100.0, 250.0, false)
-                        > scorer.score(of(EntityCategory.PASSIVE, 100), 100.0, 50.0, false),
+        assertTrue(scorer.score(of(EntityCategory.VILLAGER, 100), 1, 100.0, 250.0, false)
+                        > scorer.score(of(EntityCategory.PASSIVE, 100), 1, 100.0, 50.0, false),
                 "villager brain and workstation processing costs far more than passive AI");
     }
 
     @Test
     void displayEntitiesBarelyRegister() {
         HotspotScorer scorer = new HotspotScorer(CONFIG);
-        assertTrue(scorer.score(of(EntityCategory.DISPLAY, 2000), 100.0, 200.0, false)
-                        < scorer.score(items(500), 100.0, 500.0, false),
+        assertTrue(scorer.score(of(EntityCategory.DISPLAY, 2000), 1, 100.0, 200.0, false)
+                        < scorer.score(items(500), 1, 100.0, 500.0, false),
                 "2000 item frames must not outrank 500 dropped items");
     }
 
@@ -86,21 +86,21 @@ class HotspotTest {
         // 500 items is alarming on a clean survival world and unremarkable on a
         // farm server. A fixed threshold would be wrong for one of them.
         HotspotScorer scorer = new HotspotScorer(CONFIG);
-        double onCleanServer = scorer.score(items(500), 20.0, 500.0, false);
-        double onFarmServer = scorer.score(items(500), 2000.0, 500.0, false);
+        double onCleanServer = scorer.score(items(500), 1, 20.0, 500.0, false);
+        double onFarmServer = scorer.score(items(500), 1, 2000.0, 500.0, false);
         assertTrue(onCleanServer > onFarmServer);
     }
 
     @Test
     void emptyAreaScoresZero() {
-        assertEquals(0.0, new HotspotScorer(CONFIG).score(CategoryCounts.empty(), 100.0, 0.0, false), 0.0001);
+        assertEquals(0.0, new HotspotScorer(CONFIG).score(CategoryCounts.empty(), 1, 100.0, 0.0, false), 0.0001);
     }
 
     @Test
     void onsetCoincidenceRaisesTheScore() {
         HotspotScorer scorer = new HotspotScorer(CONFIG);
-        assertTrue(scorer.score(items(1000), 100.0, 500.0, true)
-                > scorer.score(items(1000), 100.0, 500.0, false));
+        assertTrue(scorer.score(items(1000), 1, 100.0, 500.0, true)
+                > scorer.score(items(1000), 1, 100.0, 500.0, false));
     }
 
     // --------------------------------------------------------------- clustering
@@ -181,7 +181,7 @@ class HotspotTest {
     // ------------------------------------------------------------ evidence grades
 
     private static Hotspot hotspotWith(CategoryCounts counts) {
-        return new Hotspot(WORLD, new ChunkKey(-26, 73), 1, 1, 100.0, counts, List.of());
+        return Hotspot.single(WORLD, new ChunkKey(-26, 73), 100.0, counts, List.of());
     }
 
     @Test

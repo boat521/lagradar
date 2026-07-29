@@ -38,12 +38,12 @@ class CensusCursorTest {
     void stopsWhenTheBudgetIsSpentAndResumesWhereItLeftOff() {
         Setup s = setup(500, 20, 100_000L);
 
-        assertFalse(s.cursor().tick(1500 * 1000L), "500 chunks cannot finish inside one 1.5ms tick");
+        assertFalse(s.cursor().tick(1500 * 1000L, 0L), "500 chunks cannot finish inside one 1.5ms tick");
         assertTrue(s.cursor().chunksProcessedLastTick() <= 16,
                 "processed " + s.cursor().chunksProcessedLastTick() + " chunks in a 1.5ms budget");
 
         int passes = 1;
-        while (!s.cursor().tick(1500 * 1000L)) {
+        while (!s.cursor().tick(1500 * 1000L, 0L)) {
             passes++;
             assertTrue(passes < 500, "cursor failed to make progress");
         }
@@ -59,7 +59,7 @@ class CensusCursorTest {
         Setup s = setup(200, 20, 200_000L);
 
         long before = s.clock().nanos();
-        s.cursor().tick(1 * MS);
+        s.cursor().tick(1 * MS, 0L);
         long spent = s.clock().nanos() - before;
 
         assertTrue(spent <= 1 * MS + 200_000L,
@@ -70,7 +70,7 @@ class CensusCursorTest {
     void aHugeWorldStillRespectsTheBudget() {
         Setup s = setup(20_000, 5, 50_000L);
         long before = s.clock().nanos();
-        s.cursor().tick(1500 * 1000L);
+        s.cursor().tick(1500 * 1000L, 0L);
         assertTrue(s.clock().nanos() - before <= 1550 * 1000L,
                 "20k chunks must not change the per-tick cost");
     }
@@ -91,7 +91,7 @@ class CensusCursorTest {
                 .addWorld(nether);
         CensusCursor cursor = new CensusCursor(bridge, LagRadarConfig.defaults(), clock.nanosSupplier());
 
-        while (!cursor.tick(Long.MAX_VALUE / 4)) {
+        while (!cursor.tick(Long.MAX_VALUE / 4, 0L)) {
             // Run to completion.
         }
 
@@ -105,7 +105,7 @@ class CensusCursorTest {
     void latestIsUsableBeforeTheFirstPassCompletes() {
         // A status command during the very first census must not throw or block.
         Setup s = setup(500, 20, 100_000L);
-        s.cursor().tick(100_000L);
+        s.cursor().tick(100_000L, 0L);
         assertTrue(s.cursor().latest().worlds().isEmpty(),
                 "an incomplete pass must not be published as if it were a full picture");
     }
@@ -115,13 +115,13 @@ class CensusCursorTest {
         // Hotspot views read `latest()` continuously. Publishing a half-scanned pass
         // would make counts appear to collapse and then recover every cycle.
         Setup s = setup(40, 100, 10_000L);
-        while (!s.cursor().tick(Long.MAX_VALUE / 4)) {
+        while (!s.cursor().tick(Long.MAX_VALUE / 4, 0L)) {
             // Complete a full pass.
         }
         int fullTotal = s.cursor().latest().world(s.bridge().world("world").ref())
                 .counts().of(EntityCategory.ITEM);
 
-        s.cursor().tick(20_000L);
+        s.cursor().tick(20_000L, 0L);
         assertEquals(fullTotal, s.cursor().latest().world(s.bridge().world("world").ref())
                 .counts().of(EntityCategory.ITEM));
     }
@@ -131,11 +131,11 @@ class CensusCursorTest {
         // Growth is the strongest false-positive filter in hotspot ranking, so the
         // previous pass's value has to survive into the next one.
         Setup s = setup(5, 400, 1_000L);
-        while (!s.cursor().tick(Long.MAX_VALUE / 4)) {
+        while (!s.cursor().tick(Long.MAX_VALUE / 4, 0L)) {
             // First pass.
         }
         s.bridge().world("world").setEntities(0, 0, EntityCategory.ITEM, 3400);
-        while (!s.cursor().tick(Long.MAX_VALUE / 4)) {
+        while (!s.cursor().tick(Long.MAX_VALUE / 4, 0L)) {
             // Second pass.
         }
 
@@ -152,7 +152,7 @@ class CensusCursorTest {
                 .addWorld(new FakeWorld("world", "overworld"));
         CensusCursor cursor = new CensusCursor(bridge, LagRadarConfig.defaults(), clock.nanosSupplier());
 
-        assertTrue(cursor.tick(MS), "a world with no chunks completes immediately");
+        assertTrue(cursor.tick(MS, 0L), "a world with no chunks completes immediately");
         assertEquals(0, cursor.latest().totalChunksScanned());
     }
 }

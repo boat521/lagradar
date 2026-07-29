@@ -187,6 +187,11 @@ public final class ContributorRanker {
         if (!inputs.degraded() || !inputs.census().hasData()) {
             return;
         }
+        // "100% of the load is in world" is a vacuous observation on a single-world
+        // server, and it would crowd out contributors that actually say something.
+        if (inputs.census().allWorlds().size() < 2) {
+            return;
+        }
 
         double total = inputs.census().allWorlds().stream()
                 .mapToDouble(WorldCensus::totalWeighted)

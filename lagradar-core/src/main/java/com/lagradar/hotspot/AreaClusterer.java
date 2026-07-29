@@ -131,14 +131,16 @@ public final class AreaClusterer {
 
         CategoryCounts merged = CategoryCounts.empty();
         double totalScore = 0.0;
+        List<ChunkKey> memberKeys = new ArrayList<>(members.size());
         for (TopChunks.Entry member : members) {
             merged.add(member.counts());
             totalScore += member.score();
+            memberKeys.add(member.key());
         }
 
         ChunkKey center = new ChunkKey((minX + maxX) / 2, (minZ + maxZ) / 2);
         int span = Math.max(maxX - minX, maxZ - minZ) + 1;
 
-        return new Hotspot(world, center, span, members.size(), totalScore, merged, List.of());
+        return new Hotspot(world, center, span, memberKeys, totalScore, merged, List.of());
     }
 }

@@ -31,7 +31,7 @@ class ContributorRankerTest {
     private static Hotspot hotspot(int items, double score, List<Reason> reasons) {
         CategoryCounts counts = CategoryCounts.empty();
         counts.addEntities(EntityCategory.ITEM, items);
-        return new Hotspot(WORLD, new ChunkKey(-26, 73), 1, 1, score, counts, reasons);
+        return Hotspot.single(WORLD, new ChunkKey(-26, 73), score, counts, reasons);
     }
 
     /** A big farm that has not changed: measurements only, no temporal evidence. */

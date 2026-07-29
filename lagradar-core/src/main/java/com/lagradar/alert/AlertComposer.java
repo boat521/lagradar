@@ -97,9 +97,20 @@ public final class AlertComposer {
     /**
      * Adds the suspicion lines, or an honest disclaimer when there is nothing to say.
      */
+    /**
+     * Confidence an alert requires before it will name something.
+     *
+     * <p>Higher than the bar for {@code /lagradar hotspots}, deliberately. A list an
+     * admin chose to open can afford to show weak candidates with their grades
+     * attached; an unsolicited alert interrupting them cannot, because a weakly
+     * supported name reads as an accusation and sends them somewhere pointless.
+     */
+    private static final double ALERT_NAMING_THRESHOLD = 0.5;
+
     private void addSuspicion(List<LrText> lines, List<Contributor> contributors) {
         List<Contributor> credible = contributors.stream()
                 .filter(contributor -> contributor.type() != ContributorType.UNKNOWN)
+                .filter(contributor -> contributor.confidence() >= ALERT_NAMING_THRESHOLD)
                 .limit(2)
                 .toList();
 
