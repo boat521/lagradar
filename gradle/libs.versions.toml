@@ -1,0 +1,37 @@
+# Single source of dependency truth for Lag Radar.
+# Every coordinate below was resolved live against its repository on 2026-07-29.
+# Do not bump these casually: the supported-version policy in docs/COMPATIBILITY.md
+# requires a full build + runtime test pass before a new Minecraft version is advertised.
+
+[versions]
+java = "25"
+
+# Minecraft 26.2 is the current stable release and requires a Java 25 runtime.
+minecraft = "26.2"
+
+# Paper publishes stable, fully-versioned API artifacts (no -R0.1-SNAPSHOT).
+paper = "26.2.build.87-stable"
+
+# Brigadier is shipped by Minecraft itself; core compiles against it but never bundles it.
+brigadier = "1.3.10"
+
+# Yarn has no 26.x mappings, so the Fabric module uses official Mojang mappings.
+loom = "1.17.17"
+fabricLoader = "0.19.3"
+fabricApi = "0.156.0+26.2"
+
+snakeyaml = "3.0.1"
+junit = "5.14.0"
+shadow = "9.6.1"
+
+[libraries]
+paperApi = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+brigadier = { module = "com.mojang:brigadier", version.ref = "brigadier" }
+snakeyaml = { module = "org.snakeyaml:snakeyaml-engine", version.ref = "snakeyaml" }
+junitJupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junitPlatformLauncher = { module = "org.junit.platform:junit-platform-launcher", version = "1.14.0" }
+fabricLoader = { module = "net.fabricmc:fabric-loader", version.ref = "fabricLoader" }
+fabricApi = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabricApi" }
+
+[plugins]
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

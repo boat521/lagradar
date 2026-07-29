@@ -6,3 +6,4 @@ run/
 test-servers/
 .idea/
 *.iml
+.DS_Store
