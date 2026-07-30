@@ -5,6 +5,9 @@
 | Platform | Minecraft | Java | Status |
 |---|---|---|---|
 | **Paper** | **26.2** | **25** | Supported — built and runtime-tested |
+| **Fabric** | **26.2** | **25** | Supported — built and runtime-tested |
+
+Fabric requires Fabric Loader 0.19.3 or newer and Fabric API.
 
 Nothing else is supported, and Lag Radar will refuse to start on anything else.
 
@@ -82,33 +85,46 @@ Two design decisions do the work, rather than careful coding alone:
 
 ## Fabric
 
-**Fabric is planned for 1.1.0 and is not in this release.**
+Supported and runtime-tested. Notes for anyone building on this, because the 26.x
+toolchain changed substantially and the old instructions are actively misleading.
 
-Roughly 90% of Lag Radar is already platform-agnostic — the sampling, detection, hotspot
-scoring, incident tracking, text rendering and the entire command tree live in
-`lagradar-core`, which compiles against no Minecraft API at all and is covered by 492
-tests. A build check fails if a platform import ever leaks in. Fabric support is an
-adapter, not a rewrite.
+**Minecraft 26.x ships unobfuscated.** Class names in the server jar are already Mojang
+names, and Mojang publishes no mapping files — the version manifest for 26.1 and 26.2 has
+only `client` and `server`, where 1.21.11 still had `server_mappings`. Yarn stops at
+1.21.11 and Fabric's intermediary for 26.2 is the placeholder `0.0.0`.
 
-It is held back by external tooling, not by design. As of 2026-07-29:
+The consequence for a Gradle build:
 
-| Finding | Evidence |
-|---|---|
-| Minecraft 26.x ships **unobfuscated** | Real Mojang class names inside `server-26.2.jar` (e.g. `net/minecraft/ChatFormatting`) |
-| Mojang publishes **no mappings** for 26.x | Version manifest lists only `client`/`server`; 1.21.11 still has `server_mappings` |
-| Yarn has no 26.x mappings | Yarn stops at 1.21.11 |
-| Fabric intermediary for 26.2 is a placeholder | `meta.fabricmc.net` reports `net.fabricmc:intermediary:0.0.0` |
-| **Fabric Loom cannot configure a 26.x project** | Both 1.17.17 and 1.18.0-alpha.9 fail during setup |
-| Fabric's replacement tooling is unpublished | `fabric-loom-no-remap` exists in Fabric's maven as an empty placeholder |
-| **No Fabric server launcher for 26.2** | `meta.fabricmc.net/v2/versions/loader/26.2/0.19.3/server/jar` returns 404 |
-| Fabric *runtime* does support 26.2 | `fabric-loader:0.19.3` and `fabric-api:0.156.0+26.2` are both published |
+```kotlin
+plugins {
+    id("net.fabricmc.fabric-loom") version "1.17-SNAPSHOT"
+}
 
-Minecraft dropping obfuscation is good news long-term — it removes remapping entirely —
-but Fabric's toolchain is mid-transition. A Fabric build could be *compiled* today by
-bypassing Loom, but with no server launcher published it could not be **runtime-tested**,
-and this project does not advertise what it has not verified.
+dependencies {
+    minecraft("com.mojang:minecraft:26.2")
+    // No mappings(...) declaration. There is nothing to remap, and declaring a mapping
+    // source makes Loom fail during setup looking for files that do not exist.
+    implementation("net.fabricmc:fabric-loader:0.19.3")
+    implementation("net.fabricmc.fabric-api:fabric-api:0.156.0+26.2")
+}
+```
 
-Fabric support ships when it can be tested to the same standard as Paper.
+Two further 26.2 changes that affected this project:
+
+- **Loaded chunks cannot be enumerated.** `ChunkMap.getVisibleChunkIfPresent` is
+  protected. Lag Radar tracks chunks from Fabric's `ServerChunkEvents`, and additionally
+  folds in any chunk holding an entity — spawn chunks load before a mod initialises, so
+  their load events are never seen, and without that fallback a farm in a spawn chunk is
+  invisible to the census.
+- **Integer operator levels are gone**, replaced by `PermissionSet`. The vanilla fallback
+  checks `Permissions.COMMANDS_GAMEMASTER` and `COMMANDS_ADMIN`, the old levels 2 and 3.
+  `fabric-permissions-api` is still used when present, resolved reflectively so it is not
+  a build dependency.
+
+Roughly 90% of Lag Radar is platform-agnostic — sampling, detection, hotspot scoring,
+incidents, text and the whole command tree live in `lagradar-core`, which compiles against
+no Minecraft API at all. A build check fails if a platform import ever leaks in. Both
+platforms therefore produce identical output by construction rather than by discipline.
 
 ## NeoForge
 

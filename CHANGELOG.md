@@ -7,139 +7,95 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [1.0.0] — 2026-07-30
 
-First release. Paper 26.2 only.
+First release. **Paper 26.2 and Fabric 26.2**, both built and runtime-tested on real
+servers.
 
-### Notes on the output
+### Commands
 
-Lag Radar reports **three** states — Healthy, Slow, Lagging — and they are derived from
-measured impact rather than from a ratio against a learned baseline. It is not possible for
-it to report a problem on a server delivering full tick rate inside its tick budget.
+Five, plus `reload`. `/lagradar`, `/lr`, or `/radar`.
 
-The status screen is deliberately short: what is wrong, how bad, and the one thing to look
-at. Percentiles, memory, GC and entity totals moved to `/lr perf` and `/lr why`. An earlier
-build showed everything at once and a real user's reaction was, fairly, that it was
-unreadable.
+| Command | Answers |
+|---|---|
+| `/lr` | Is anything wrong? |
+| `/lr info` | Tell me everything |
+| `/lr here` | What is in this spot? |
+| `/lr history` | Has this happened before? |
+| `/lr report` | Give me something to share |
+| `/lr reload` | Re-read the config |
 
-### Fixed before release
+Four permission nodes, all defaulting to operator.
 
-Found by running it on a live server rather than by testing:
+### How it reports
 
-- Reported a severe problem on a server running at 18ms with a full 20 TPS. Severity is now
-  capped by measured impact.
-- Learned a baseline of 0.7ms while idle, after which ordinary load looked like a
-  seventeen-fold regression. The baseline reference is now floored, and is only displayed
-  when it means something.
-- Treated world generation as a server fault. A fresh world peaked at 1554ms; that is the
-  server doing work that was asked of it. Startup is now given a warm-up period and spikes
-  during heavy chunk loading are attributed to chunk loading.
-- Recorded an incident peak of 1554ms taken from before the incident began, because the
-  peak was read from a window reaching back past the onset.
-- Split one villager farm into three separate suspects at adjacent coordinates.
-- Ranked "61 other blocks" as a suspect, purely because the server-wide median chunk was
-  almost empty. Signs and banners are free to tick.
-- Rendered every box character, arrow and sparkline as `?` on a Windows console.
-- Never enforced `reports.max-stored`, so generated reports accumulated without limit.
+Three states only — **Healthy**, **Slow**, **Lagging** — derived from measured impact
+rather than from a ratio against a learned baseline. It is not possible for Lag Radar to
+report a problem on a server delivering full tick rate inside its tick budget.
 
----
+Every claim carries what it establishes:
 
-## [1.0.0-rc] — 2026-07-29
+- **Observed** — measured directly. Reliable.
+- **Correlated** — happened at the same time. Suggestive, not proof.
+- **Pattern** — generally expensive. Not a measurement of your server.
 
-First release. Paper 26.2 only.
+Consequences of taking that seriously: a farm that has not changed is not accused; memory
+pressure competes with locations on equal footing, so GC thrashing is not blamed on a mob
+farm; and when nothing clears the evidence bar Lag Radar says so and points at a code
+profiler rather than nominating whichever number was largest. Confidence is capped below
+certainty, because correlation is never proof.
 
-### Added
+### What it monitors and detects
 
-**Performance monitoring**
-- TPS, mean MSPT, p50/p95/p99 percentiles and worst-tick tracking over 1, 5 and 15 minute
-  windows.
-- Memory, GC time fraction, player count, loaded chunks, entity and block entity counts.
-- Fifteen minutes of history, rendered inline as sparklines.
-- Per-server baseline learning: Lag Radar learns your server's own normal tick time and
-  scales thresholds against it, so one set of defaults suits a small survival world and a
-  busy network alike.
+TPS, tick time, worst tick, percentiles, memory and GC, players, loaded chunks, entities
+and block entities by category, per-dimension load, with fifteen minutes of history.
 
-**Lag detection**
-- Seven detectors: sustained high tick time, TPS degradation, tick spikes, spike storms,
-  sudden baseline changes, memory pressure, and recurring problems.
-- Every detector uses hysteresis with a minimum duration, so a value hovering around a
-  threshold produces one alert rather than dozens.
-- Spike storms catch the case most tools miss: a server averaging a healthy 20 ms while
-  stuttering badly several times a minute.
-- Memory pressure requires both a full heap *and* heavy GC time, so a large heap being
-  collected calmly is not mistaken for a problem.
+Seven detectors: sustained high tick time, TPS degradation, tick spikes, spike storms,
+sudden baseline changes, memory pressure, and recurring problems. Every one uses hysteresis
+with a minimum duration, so a value hovering near a threshold produces one alert rather
+than dozens. Spike storms are counted from badly overrun ticks directly, because six bad
+ticks among twelve hundred do not move a percentile — yet players feel them.
 
-**Hotspot detection**
-- Ranked suspicious areas with graded evidence: `observed`, `correlated`, `known pattern`.
-- Adjacent busy chunks merge into a single area, so one farm reads as one place.
-- Growth is weighted heavily — an area that just appeared is more suspicious than one that
-  has stood for months.
-- Non-spatial contributors (memory pressure, chunk churn, player influx, world imbalance)
-  compete on equal footing with locations, so GC thrashing is not blamed on a mob farm.
-- An explicit `UNKNOWN` verdict when nothing clears the evidence bar, which recommends a
-  code profiler rather than nominating whichever number was largest.
-- Confidence is capped below certainty, because Lag Radar observes correlation and never
-  has proof.
+### Incidents, alerts and reports
 
-**Incident history**
-- Automatic recording of onset, duration, peak severity, MSPT and TPS statistics, server
-  conditions at onset, and suspicious areas captured *while the incident is happening*.
-- A brief recovery inside a rough patch stays one incident rather than several.
-- Bounded and atomically persisted; a corrupt history file degrades to empty rather than
-  blocking startup.
+Incidents record onset, duration, peak, conditions at the time, and what was suspicious
+*while it was happening*. A brief recovery inside a rough patch stays one incident. History
+is bounded and written atomically; a corrupt file degrades to empty rather than blocking
+startup.
 
-**Alerts**
-- Alerts explain the situation: severity, magnitude, when it started, the top suspect with
-  its evidence grade, and a clickable next step.
-- A place is named only when timing links it to the slowdown. When nothing supports naming
-  anything, the alert says so and prints no coordinates.
-- Anti-spam: cooldown, hourly cap, escalation-only repeats, and a resolution message.
-- Delivered to permitted staff and the console. Never broadcast to ordinary players.
-- Optional Discord webhook, disabled by default.
+Alerts state magnitude, onset, the top suspect and a next step. A **place** is named only
+when timing links it to the slowdown, and a distant runner-up is dropped rather than listed
+as though it were comparable.
 
-**Commands** — `/lagradar` (`/lr`, `/radar`) with `status`, `perf`, `hotspots`, `entities`,
-`worlds`, `incidents`, `inspect`, `report`, `reload` and `help`. Clickable areas and
-incidents, tab completion for world names, and output that fits a chat window.
-
-**Reports** — shareable Markdown and JSON diagnostic reports, with player names, IP
-addresses and file paths stripped by default, and an explicit "What this does not prove"
-section.
-
-**Configuration** — a single commented `config.yml` covering thresholds, alerts,
-diagnostic intensity, history retention, hotspot weights, reports and logging. Every load
-path degrades to defaults with a warning naming the offending key, so a typo can never stop
-a server booting. Incoherent values are corrected rather than obeyed.
-
-**Permissions** — eight granular nodes, all defaulting to operator, with `lagradar.admin`
-implying the rest.
+Reports write Markdown and JSON with player names, IP addresses and file paths stripped by
+default, plus an explicit "What this does not prove" section.
 
 ### Performance
 
-- Tick recording is allocation-free: two `nanoTime` calls and one array write.
-- The entity census is a resumable cursor with a hard per-tick time budget (1.5 ms
-  default), so per-tick cost is capped by configuration rather than by world size.
-- Measured overhead was below the noise floor of an A/B comparison on identical load;
-  internal instrumentation reports 0.033 ms/tick, shown continuously in
-  `/lagradar status`.
+Tick recording is allocation-free. The entity census is a resumable cursor with a hard
+per-tick budget, so per-tick cost is capped by configuration rather than by world size — a
+20,000-chunk world costs the same per tick as a 100-chunk one.
+
+Measured overhead on Paper was below the run-to-run variance of an A/B comparison on
+identical load; internal instrumentation reports 0.033 ms/tick, included in every report.
 
 ### Privacy
 
-- **No outbound network connections.** No usage analytics, no update checking, no
-  telemetry. The optional Discord webhook is the only network feature and does nothing
-  until an administrator supplies a URL.
+**No outbound network connections.** No usage analytics, no update checking, no telemetry.
+The optional Discord webhook is the only network feature and does nothing until an
+administrator supplies a URL.
 
-### Compatibility
+### Notes for Fabric developers
 
-- Paper 26.2 and Java 25 only. Lag Radar refuses to start on untested Minecraft versions,
-  because confidently wrong diagnostics are worse than none.
+Minecraft 26.x ships unobfuscated and publishes no mappings, so a Loom build must **omit
+the `mappings(...)` declaration entirely** — declaring one makes setup fail. The plugin id
+is `net.fabricmc.fabric-loom` on the `1.17-SNAPSHOT` line. Loaded chunks can no longer be
+enumerated, and integer operator levels are replaced by a permission set. See
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#fabric).
 
 ### Not included
 
-- **Fabric.** Planned for 1.1.0. Held back by external tooling: Minecraft 26.x ships
-  unobfuscated, Fabric Loom cannot yet configure a 26.x project, and no Fabric 26.2 server
-  launcher is published — so a Fabric build could not be runtime-tested to the same
-  standard as Paper. Roughly 90% of the codebase is already platform-agnostic, so this is
-  an adapter rather than a rewrite. See
-  [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#fabric).
-- NeoForge. The platform SPI was designed with a third platform in mind.
-- Folia. Untested; region threading changes what "tick time" means.
+- **NeoForge.** The platform SPI was designed with a third platform in mind, so this is an
+  adapter rather than a rewrite whenever it happens.
+- **Folia.** Untested. Region threading changes what "tick time" means, and that deserves
+  thought before being claimed.
 
 [1.0.0]: https://github.com/boat521/lagradar/releases/tag/v1.0.0

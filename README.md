@@ -30,28 +30,27 @@ You follow it up:
 ```
 -- Lag Radar | Info ------------------------
 
-  Server is LAGGING   started 2m 51s ago
+  Server is LAGGING   started 3m 20s ago
 
-  Tick time   73ms
-  TPS         13.7
-  Worst tick  388ms   in the last minute
-  Memory      34%   GC 1%
+  Tick time   253ms
+  TPS         3.9
+  Worst tick  363ms   in the last minute
+  Memory      10%   GC 1%
 
   Suspicious
-   1. 2,940 items at x24 z8  moderate evidence
-    -> 2,940 items, 479 villagers, more across 35 chunks  [observed]
-    -> Far busier than a normal chunk here  [observed]
-    -> Appeared just before the slowdown  [correlated]
-    -> Villagers are the most expensive mob to tick  [pattern]
+   1. 2,520 villagers at x8 z8  moderate evidence
+    -> 2,520 villagers, 46 containers across 36 chunks  Observed
+    -> About 12x the load of a normal chunk here  Observed
+    -> Villagers are the most expensive mob to tick  Pattern
 
   Loaded
-   Items         2,940
-   Villagers       479
-   Hoppers          11
+   Villagers     2,520
+   Hoppers           7
+   Spawners         10
 
-  observed        measured. reliable.
-  correlated      same time. not proof.
-  pattern         usually expensive.
+  Observed     Measured directly
+  Correlated   Same timing, not proof
+  Pattern      Usually expensive
 ```
 
 And check the health of the server at a glance:
@@ -87,9 +86,9 @@ Lag Radar labels every single claim with what it actually establishes:
 
 | Label | Means | Example |
 |---|---|---|
-| `observed` | Directly measured. Reliable. | "3,000 items across 30 chunks" |
-| `correlated` | Happened at the same time as the slowdown. Suggestive, not proof. | "This area grew 4.7x shortly before performance degraded" |
-| `pattern` | General knowledge about what tends to be expensive. Not a measurement of *your* server. | "Hoppers poll for items every tick whether or not anything is moving" |
+| `Observed` | Directly measured. Reliable. | "3,000 items across 30 chunks" |
+| `Correlated` | Happened at the same time as the slowdown. Suggestive, not proof. | "This area grew 4.7x shortly before performance degraded" |
+| `Pattern` | General knowledge about what tends to be expensive. Not a measurement of *your* server. | "Hoppers poll for items every tick whether or not anything is moving" |
 
 Some consequences of taking that seriously:
 
@@ -176,9 +175,12 @@ download statistics.
 
 ## Install
 
-1. Requires **Paper 26.2** and **Java 25**.
-2. Drop `lagradar-paper-1.0.0.jar` into `plugins/`.
-3. Start the server. Configuration is written to `plugins/LagRadar/config.yml`.
+**Paper** — requires Paper 26.2 and Java 25. Drop `lagradar-paper-1.0.0.jar` into
+`plugins/`, restart. Config lands at `plugins/LagRadar/config.yml`.
+
+**Fabric** — requires Fabric Loader 0.19.3+, Fabric API, and Java 25. Drop
+`lagradar-fabric-1.0.0.jar` into `mods/`, restart. Config lands at
+`config/lagradar/config.yml`.
 
 That's it — there is nothing to configure to get value out of it.
 
@@ -223,19 +225,18 @@ Full reference: [docs/COMMANDS.md](docs/COMMANDS.md)
 
 ## Supported versions
 
-**Minecraft 26.2 on Paper.** That is the only combination this release has been built and
-runtime-tested against, and Lag Radar **refuses to start** on anything else.
+| Platform | Minecraft | Java |
+|---|---|---|
+| **Paper** | 26.2 | 25 |
+| **Fabric** | 26.2 | 25 |
+
+Both have been built and runtime-tested on real 26.2 servers. Lag Radar **refuses to
+start** on any other Minecraft version.
 
 That is deliberate. Lag Radar reads server internals and reports conclusions you would
 act on. On an untested version the failure mode isn't a crash — it's *confidently wrong
 diagnostics*, which is worse than none. A new Minecraft version means a new Lag Radar
 release that has actually been tested.
-
-**Fabric is planned for 1.1.0.** It is not in this release because Fabric's build
-tooling does not yet support the 26.x line — Minecraft now ships unobfuscated, and
-Fabric's replacement for Loom is still unpublished, so a Fabric build could not be
-runtime-tested. Rather than ship something unverified, it waits.
-[Full detail and evidence.](docs/COMPATIBILITY.md#fabric)
 
 ---
 

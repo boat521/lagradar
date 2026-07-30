@@ -11,7 +11,7 @@ Paste the section below into the Modrinth project body.
 | Summary | `Find what's causing the lag. Server performance diagnostics that show you where, when, and why.` |
 | Categories | `utility`, `optimization`, `management` |
 | Environment | Server: required · Client: unsupported |
-| Loaders | `paper` |
+| Loaders | `paper`, `fabric` |
 | Game versions | `26.2` |
 | Licence | `Apache-2.0` |
 | Source | `https://github.com/boat521/lagradar` |
@@ -45,28 +45,27 @@ Not "server lag detected":
 ```
 -- Lag Radar | Info ------------------------
 
-  Server is LAGGING   started 2m 51s ago
+  Server is LAGGING   started 3m 20s ago
 
-  Tick time   73ms
-  TPS         13.7
-  Worst tick  388ms   in the last minute
-  Memory      34%   GC 1%
+  Tick time   253ms
+  TPS         3.9
+  Worst tick  363ms   in the last minute
+  Memory      10%   GC 1%
 
   Suspicious
-   1. 2,940 items at x24 z8  moderate evidence
-    -> 2,940 items, 479 villagers, more across 35 chunks  [observed]
-    -> Far busier than a normal chunk here  [observed]
-    -> Appeared just before the slowdown  [correlated]
-    -> Villagers are the most expensive mob to tick  [pattern]
+   1. 2,520 villagers at x8 z8  moderate evidence
+    -> 2,520 villagers, 46 containers across 36 chunks  Observed
+    -> About 12x the load of a normal chunk here  Observed
+    -> Villagers are the most expensive mob to tick  Pattern
 
   Loaded
-   Items         2,940
-   Villagers       479
-   Hoppers          11
+   Villagers     2,520
+   Hoppers           7
+   Spawners         10
 
-  observed        measured. reliable.
-  correlated      same time. not proof.
-  pattern         usually expensive.
+  Observed     Measured directly
+  Correlated   Same timing, not proof
+  Pattern      Usually expensive
 ```
 
 Coordinates are block coordinates — click to inspect, or teleport straight there.
@@ -78,10 +77,10 @@ That assumption is wrong often enough to waste a lot of evenings.
 
 Lag Radar labels every claim with what it establishes:
 
-- **observed** — directly measured. Reliable.
-- **correlated** — happened at the same time. Suggestive, not proof.
-- **pattern** — general knowledge about what tends to be expensive, not a measurement
-  of your server.
+- **Observed** — directly measured. Reliable.
+- **Correlated** — happened at the same time. Suggestive, not proof.
+- **Pattern** — general knowledge about what tends to be expensive, not a measurement of
+  your server.
 
 And it takes that seriously:
 
@@ -153,18 +152,16 @@ it tells you so.
 
 ### Requirements
 
-- **Paper 26.2**
+- **Paper 26.2** or **Fabric** (Loader 0.19.3+ with Fabric API)
 - **Java 25** (which Minecraft 26.2 already requires)
+
+Both platforms have been built and runtime-tested on real 26.2 servers.
 
 Lag Radar **refuses to start** on other Minecraft versions. That's deliberate: it reports
 conclusions you'd act on, and on an untested version the failure mode isn't a crash, it's
 confidently wrong diagnostics.
 
-**Fabric is planned for 1.1.0.** It's not here yet because Fabric's build tooling doesn't
-support Minecraft 26.x — Minecraft now ships unobfuscated and Fabric's replacement for Loom
-is unpublished, so a Fabric build couldn't be runtime-tested. Rather than ship something
-unverified, it waits.
-
 ### Install
 
-Drop the jar in `plugins/`, restart. There is nothing you need to configure.
+Paper: drop the jar in `plugins/`. Fabric: drop it in `mods/` alongside Fabric API.
+Restart. There is nothing you need to configure.

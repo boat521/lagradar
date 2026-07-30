@@ -4,7 +4,8 @@
 
 | | |
 |---|---|
-| Server | **Paper 26.2** |
+| Server | **Paper 26.2** or **Fabric 26.2** |
+| Fabric extras | Fabric Loader 0.19.3+ and Fabric API |
 | Java | **25 or newer** |
 | RAM | No additional allocation needed |
 
@@ -15,12 +16,19 @@ console. See [COMPATIBILITY.md](COMPATIBILITY.md) for the reasoning.
 
 ## Steps
 
-1. Download `lagradar-paper-1.0.0.jar`.
-2. Put it in your server's `plugins/` folder.
-3. Restart the server. (A reload-style plugin manager may work, but a clean restart is
-   what has been tested.)
+**Paper**
 
-On first start Lag Radar writes `plugins/LagRadar/config.yml`, fully commented.
+1. Download `lagradar-paper-1.0.0.jar`.
+2. Put it in `plugins/`.
+3. Restart. Config is written to `plugins/LagRadar/config.yml`.
+
+**Fabric**
+
+1. Download `lagradar-fabric-1.0.0.jar`.
+2. Put it in `mods/`, alongside Fabric API.
+3. Restart. Config is written to `config/lagradar/config.yml`.
+
+Both files are fully commented. A clean restart is what has been tested.
 
 ## Confirming it works
 
@@ -56,10 +64,11 @@ the investigation screens) through LuckPerms or whichever permission plugin you 
 ## Files it creates
 
 ```
-plugins/LagRadar/
+plugins/LagRadar/       (Paper)
+config/lagradar/        (Fabric)
 ├── config.yml          your settings, commented
 ├── incidents.json      recorded lag history, bounded
-└── reports/            reports you generate with /lagradar report
+└── reports/            reports you generate with /lr report
 ```
 
 Nothing else, and nothing outside that folder.

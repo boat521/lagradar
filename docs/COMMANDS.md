@@ -4,7 +4,7 @@ Five commands, plus `reload`. Type them as `/lagradar`, `/lr`, or `/radar`.
 
 There is no `help` screen — with five commands, `/lr` lists the rest at the bottom.
 
-All output below is **real**, captured from a Paper 26.2 server. It is shown in the ASCII
+All output below is **real**, captured from live Paper and Fabric 26.2 servers. It is shown in the ASCII
 form Lag Radar falls back to on consoles that cannot render block characters; in game you
 get proper sparklines and box drawing.
 
@@ -67,28 +67,27 @@ be `perf`, `entities`, `worlds`, `hotspots` and `why`.
 ```
 -- Lag Radar | Info ------------------------
 
-  Server is LAGGING   started 2m 51s ago
+  Server is LAGGING   started 3m 20s ago
 
-  Tick time   73ms
-  TPS         13.7
-  Worst tick  388ms   in the last minute
-  Memory      34%   GC 1%
+  Tick time   253ms
+  TPS         3.9
+  Worst tick  363ms   in the last minute
+  Memory      10%   GC 1%
 
   Suspicious
-   1. 2,940 items at x24 z8  moderate evidence
-    -> 2,940 items, 479 villagers, more across 35 chunks  [observed]
-    -> Far busier than a normal chunk here  [observed]
-    -> Appeared just before the slowdown  [correlated]
-    -> Villagers are the most expensive mob to tick  [pattern]
+   1. 2,520 villagers at x8 z8  moderate evidence
+    -> 2,520 villagers, 46 containers across 36 chunks  Observed
+    -> About 12x the load of a normal chunk here  Observed
+    -> Villagers are the most expensive mob to tick  Pattern
 
   Loaded
-   Items         2,940
-   Villagers       479
-   Hoppers          11
+   Villagers     2,520
+   Hoppers           7
+   Spawners         10
 
-  observed        measured. reliable.
-  correlated      same time. not proof.
-  pattern         usually expensive.
+  Observed     Measured directly
+  Correlated   Same timing, not proof
+  Pattern      Usually expensive
 ```
 
 Things worth knowing:
@@ -112,16 +111,15 @@ narrowed it down you need to know it's zombies specifically, not "hostile mobs".
 
 ```
 -- Lag Radar | Here ------------------------
-  Block coordinates 8, 8   Entities 3,131   Block entities 3
+  Block coordinates 8, 8   Entities 498   Block entities 3
 
   Entities
-    item      2,940
-    villager    191
+    Villager  498
 
   Block entities
-    vault          1
-    dispenser      1
-    trial_spawner  1
+    Trial spawner  1
+    Vault          1
+    Dispenser      1
 ```
 
 Bare `/lr here` uses where you're standing. From console, use

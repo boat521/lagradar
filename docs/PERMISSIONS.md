@@ -1,61 +1,60 @@
 # Permissions
 
-Every node defaults to **operator only**. Lag Radar never broadcasts alerts to ordinary
-players.
+Four nodes. Every one defaults to **operator only**, and Lag Radar never broadcasts alerts
+to ordinary players.
 
 | Node | Grants | Default |
 |---|---|---|
-| `lagradar.use` | `status`, `perf`, `worlds`, `help` | op |
-| `lagradar.hotspots` | `hotspots`, `entities` | op |
-| `lagradar.inspect` | `inspect` | op |
-| `lagradar.incidents` | `incidents` | op |
+| `lagradar.use` | `/lr`, `info`, `here`, `history` | op |
 | `lagradar.report` | `report` | op |
 | `lagradar.alerts` | receives lag alerts in chat | op |
-| `lagradar.reload` | `reload` | op |
-| `lagradar.admin` | implies every node above | op |
+| `lagradar.admin` | `reload`, and implies everything above | op |
 
-## Why they are split up
+## Why only four
 
-So you can give someone visibility without giving them everything:
+An earlier version had eight, which meant an owner had to read documentation to work out
+how to let a moderator look at the TPS. The split that actually matters is between
+**looking**, **sharing server detail**, and **changing settings**.
 
-- **`lagradar.use`** is the "let me look" permission. Safe to hand to any staff member.
-- **`lagradar.hotspots`** is separate because entity breakdowns reveal build locations,
-  which on some servers is information you would rather not spread.
-- **`lagradar.inspect`** is separate because it is the one operation that is *not*
-  time-budgeted. It scans a chunk fully and immediately, on request. That is fine when an
-  admin asks for it and less fine if anyone can spam it.
+- **`lagradar.use`** is the "let me look" permission. Safe for any staff member.
 - **`lagradar.report`** is separate because reports contain server and JVM detail.
-- **`lagradar.reload`** is separate so a moderator who can read diagnostics cannot change
+- **`lagradar.admin`** is separate so a moderator who can read diagnostics cannot change
   thresholds.
 
 ## Alerts
 
-Holders of `lagradar.alerts` (or `lagradar.admin`) receive lag alerts in chat. Alerts also
-always go to the console, which you can turn off with `alerts.console` in the config.
+Holders of `lagradar.alerts` (or `lagradar.admin`) receive alerts in chat. Alerts always
+also go to the console, which `alerts.console` can turn off.
 
-There is no way to broadcast alerts to everyone, and that is on purpose — telling ordinary
-players the server is struggling helps nobody and tends to make a bad evening worse.
+There is no way to broadcast alerts to everyone, on purpose — telling ordinary players the
+server is struggling helps nobody and tends to make a bad evening worse.
 
-## Example: LuckPerms
+## Paper
 
-Give your moderators read-only diagnostics:
+Declared in `paper-plugin.yml`. Works with LuckPerms and every standard permission plugin.
 
 ```
 /lp group moderator permission set lagradar.use true
-/lp group moderator permission set lagradar.hotspots true
-```
-
-Give a trusted admin everything and the alerts:
-
-```
 /lp group admin permission set lagradar.admin true
 ```
 
-`lagradar.admin` implies the rest, so you do not need to grant them individually.
+`lagradar.admin` implies the rest, so you do not grant them individually.
 
 ## Fabric
 
-When Fabric support ships in 1.1.0 it will use the **same node names**, so a LuckPerms
-setup will configure Lag Radar identically on both platforms. Where no permissions mod is
-installed it will fall back to vanilla operator levels — level 2 to view, level 3 to
-reload or administer.
+Fabric has no permission system of its own, so Lag Radar uses
+**`fabric-permissions-api`** when a permissions mod such as LuckPerms provides it — with
+the **same four node names**, so one LuckPerms setup configures both platforms identically.
+
+It is resolved reflectively rather than as a build dependency, so a server with no
+permissions mod carries no unresolved references.
+
+Without a permissions mod, it falls back to vanilla permissions. Note that Minecraft 26
+replaced integer operator levels with a permission set, so the equivalents are:
+
+| Lag Radar node | Vanilla permission | Old level |
+|---|---|---|
+| `use`, `report`, `alerts` | `COMMANDS_GAMEMASTER` | 2 |
+| `admin` | `COMMANDS_ADMIN` | 3 |
+
+The startup log states which mode is in use.
