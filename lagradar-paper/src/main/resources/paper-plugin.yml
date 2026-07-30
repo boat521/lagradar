@@ -8,16 +8,7 @@ website: https://modrinth.com/plugin/lagradar
 
 permissions:
   lagradar.use:
-    description: View server health and performance
-    default: op
-  lagradar.hotspots:
-    description: View suspicious areas and entity breakdowns
-    default: op
-  lagradar.inspect:
-    description: Deep-inspect a specific chunk
-    default: op
-  lagradar.incidents:
-    description: View recent lag incidents
+    description: Look at diagnostics
     default: op
   lagradar.report:
     description: Generate diagnostic reports
@@ -25,17 +16,10 @@ permissions:
   lagradar.alerts:
     description: Receive lag alerts in chat
     default: op
-  lagradar.reload:
-    description: Reload the Lag Radar configuration
-    default: op
   lagradar.admin:
-    description: Full access to Lag Radar
+    description: Change configuration, and everything above
     default: op
     children:
       lagradar.use: true
-      lagradar.hotspots: true
-      lagradar.inspect: true
-      lagradar.incidents: true
       lagradar.report: true
       lagradar.alerts: true
-      lagradar.reload: true

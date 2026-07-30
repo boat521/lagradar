@@ -31,18 +31,18 @@ import java.util.Map;
  * has narrowed the problem to one chunk needs to know it is zombies specifically, not
  * "hostile mobs" — categories are for ranking, names are for acting.
  */
-public final class InspectView {
+public final class HereView {
 
     /** Longest list worth printing into chat before it stops being readable. */
     private static final int MAX_TYPES = 12;
 
-    private InspectView() {
+    private HereView() {
         throw new AssertionError("No instances.");
     }
 
     public static LrText render(ChunkDetail detail) {
         List<LrText> lines = new ArrayList<>(20);
-        lines.add(Views.title("Inspect " + detail.chunk() + " in " + detail.world().name()));
+        lines.add(Views.title("Here"));
 
         if (!detail.loaded()) {
             lines.add(Views.nothingToShow("That chunk is not loaded, so there is nothing to count."));

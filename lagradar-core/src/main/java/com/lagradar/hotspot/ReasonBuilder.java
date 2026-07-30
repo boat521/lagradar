@@ -41,6 +41,16 @@ public final class ReasonBuilder {
     /** Below this, a category is not worth a line of its own. */
     private static final int MENTION_THRESHOLD = 25;
 
+    /**
+     * Categories named in the counts reason.
+     *
+     * <p>Two. Naming every category present produced "2,940 items, 480 villagers, 41
+     * containers, 58 other blocks across 38 chunks" -- 94 characters, which wraps over two
+     * lines of chat and is exactly the unreadability this is meant to avoid. The two most
+     * expensive are what somebody acts on anyway.
+     */
+    private static final int MAX_NAMED_CATEGORIES = 2;
+
     /** Hopper count above which the known-pattern note is worth showing. */
     private static final int DENSE_HOPPER_THRESHOLD = 80;
 
@@ -78,18 +88,35 @@ public final class ReasonBuilder {
 
     private void addObservedCounts(
             List<Reason> reasons, Hotspot hotspot, CategoryCounts counts, double serverMedian) {
-        List<String> parts = new ArrayList<>(3);
+        record Part(String text, double cost) {
+        }
+        List<Part> candidates = new ArrayList<>(4);
+
+        double[] entityWeights = config.hotspots().entityWeightArray();
         for (EntityCategory category : EntityCategory.values()) {
             int count = counts.of(category);
             if (count >= MENTION_THRESHOLD) {
-                parts.add(Texts.numberText(count) + " " + category.displayName().toLowerCase(Locale.ROOT));
+                candidates.add(new Part(Texts.numberText(count) + " "
+                        + category.displayName().toLowerCase(Locale.ROOT),
+                        count * entityWeights[category.ordinal()]));
             }
         }
+        double[] blockWeights = config.hotspots().blockEntityWeightArray();
         for (BlockEntityCategory category : BlockEntityCategory.values()) {
             int count = counts.of(category);
             if (count >= MENTION_THRESHOLD) {
-                parts.add(Texts.numberText(count) + " " + category.displayName().toLowerCase(Locale.ROOT));
+                candidates.add(new Part(Texts.numberText(count) + " "
+                        + category.displayName().toLowerCase(Locale.ROOT),
+                        count * blockWeights[category.ordinal()]));
             }
+        }
+
+        // Most expensive first, so the two that get named are the two that matter.
+        candidates.sort((a, b) -> Double.compare(b.cost(), a.cost()));
+        List<String> parts = new ArrayList<>(
+                candidates.stream().limit(MAX_NAMED_CATEGORIES).map(Part::text).toList());
+        if (candidates.size() > MAX_NAMED_CATEGORIES) {
+            parts.add("more");
         }
 
         if (parts.isEmpty()) {
@@ -107,9 +134,9 @@ public final class ReasonBuilder {
             // Past a certain point the exact multiple stops carrying information and
             // starts reading as noise, so it is described rather than printed.
             String comparison = density >= 100.0
-                    ? "Far more loaded than a typical chunk on this server"
+                    ? "Far busier than a normal chunk here"
                     : String.format(Locale.ROOT,
-                            "About %.0fx the load of a typical chunk on this server", density);
+                            "About %.0fx a normal chunk here", density);
             reasons.add(Reason.observed(comparison));
         }
     }
@@ -121,7 +148,7 @@ public final class ReasonBuilder {
             // measured across the run-up rather than merely unrecorded.
             if (grewNearOnset) {
                 reasons.add(Reason.correlated(
-                        "This area appeared shortly before performance degraded"));
+                        "Appeared just before the slowdown"));
             }
             return;
         }
@@ -136,9 +163,9 @@ public final class ReasonBuilder {
         String magnitude = String.format(Locale.ROOT, "%.1fx", factor);
         if (grewNearOnset) {
             reasons.add(Reason.correlated(
-                    "This area grew " + magnitude + " shortly before performance degraded"));
+                    "Grew " + magnitude + " just before the slowdown"));
         } else {
-            reasons.add(Reason.observed("This area has grown " + magnitude + " since the last check"));
+            reasons.add(Reason.observed("Has grown " + magnitude + " since the last check"));
         }
     }
 
@@ -146,28 +173,25 @@ public final class ReasonBuilder {
         int hoppers = counts.of(BlockEntityCategory.HOPPER);
         if (hoppers >= DENSE_HOPPER_THRESHOLD) {
             reasons.add(Reason.knownPattern(
-                    "Hoppers poll for items every tick whether or not anything is moving, "
-                            + "so dense hopper arrays cost the same when idle"));
+                    "Hoppers check for items every tick, even when idle"));
         }
 
         int villagers = counts.of(EntityCategory.VILLAGER);
         if (villagers >= DENSE_VILLAGER_THRESHOLD) {
             reasons.add(Reason.knownPattern(
-                    "Villagers are among the most expensive entities to tick, because of "
-                            + "brain and workstation processing"));
+                    "Villagers are the most expensive mob to tick"));
         }
 
         int items = counts.of(EntityCategory.ITEM);
         if (items >= 1000) {
             reasons.add(Reason.knownPattern(
-                    "Large numbers of dropped items are a common source of tick cost, "
-                            + "especially when they cannot stack together"));
+                    "Lots of dropped items cost more when they cannot stack"));
         }
 
         int minecarts = counts.of(EntityCategory.MINECART);
         if (minecarts >= 30) {
             reasons.add(Reason.knownPattern(
-                    "Hopper minecarts in particular check for items continuously"));
+                    "Hopper minecarts check for items constantly"));
         }
     }
 }

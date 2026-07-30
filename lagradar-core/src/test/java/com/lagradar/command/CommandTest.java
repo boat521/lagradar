@@ -1,6 +1,7 @@
 package com.lagradar.command;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,12 +22,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
-import org.junit.jupiter.api.io.TempDir;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Drives the real Brigadier dispatcher with a fake source, so parsing, permission
- * gating, and rendering are all exercised exactly as they will be on a server.
+ * Drives the real Brigadier dispatcher with a fake source, so parsing, permission gating
+ * and rendering are exercised exactly as they will be on a server.
  */
 class CommandTest {
 
@@ -104,6 +106,13 @@ class CommandTest {
         for (int x = 0; x < 20; x++) {
             world.withEntities(x, 0, EntityCategory.ITEM, 40);
         }
+        // Several categories in one place: a single-category world hid a 94-character
+        // reason line that wrapped in chat.
+        world.withEntities(0, 0, EntityCategory.VILLAGER, 480);
+        world.withEntities(0, 0, EntityCategory.PASSIVE, 120);
+        world.withBlockEntities(0, 0, com.lagradar.census.BlockEntityCategory.HOPPER, 90);
+        world.withBlockEntities(0, 0, com.lagradar.census.BlockEntityCategory.CHEST_LIKE, 60);
+
         FakeWorld nether = new FakeWorld("world_nether", "the_nether");
         nether.withEntities(0, 0, EntityCategory.HOSTILE, 25);
 
@@ -115,8 +124,8 @@ class CommandTest {
                 clock.millisSupplier(), clock.nanosSupplier());
         engine.start();
 
-        // Give the engine some data so views render their populated form.
-        for (int second = 0; second < 90; second++) {
+        // Enough data that the views render their populated form.
+        for (int second = 0; second < 120; second++) {
             for (int tick = 0; tick < 20; tick++) {
                 engine.onTickStart();
                 clock.advanceNanos(20_000_000L);
@@ -148,154 +157,167 @@ class CommandTest {
     }
 
     @Test
-    void everySubcommandRendersForAnAdmin(@TempDir Path dir) {
+    void everyCommandRendersForAnAdmin(@TempDir Path dir) {
         Harness h = harness(dir);
         TestSource admin = admin();
 
-        for (String sub : new String[] {
-            "status", "perf", "perf 1m", "perf 5m", "perf 15m", "hotspots", "hotspots world",
-            "hotspots world 3", "entities", "entities world", "worlds", "incidents",
-            "inspect world 0 0", "reload", "help"}) {
-            String out = h.run(admin, "lagradar " + sub);
+        for (String sub : new String[] {"", "info", "here", "here world 0 0", "history", "reload"}) {
+            String out = h.run(admin, ("lagradar " + sub).trim());
             assertFalse(out.isBlank(), "'" + sub + "' produced no output");
             assertFalse(out.startsWith("SYNTAX:"), "'" + sub + "' failed to parse: " + out);
         }
     }
 
     @Test
-    void unknownSubcommandIsRejectedRatherThanIgnored(@TempDir Path dir) {
-        assertTrue(harness(dir).run(admin(), "lagradar hotspts").startsWith("SYNTAX:"));
+    void theCommandSurfaceIsExactlyFivePlusReload(@TempDir Path dir) {
+        // Deliberately small. Twelve commands was unusable; if this grows it should be
+        // a decision rather than accretion.
+        Set<String> names = harness(dir).dispatcher().getRoot()
+                .getChild("lagradar").getChildren().stream()
+                .map(node -> node.getName())
+                .collect(Collectors.toSet());
+
+        assertEquals(Set.of("info", "here", "history", "report", "reload"), names);
+    }
+
+    @Test
+    void theOldCrowdOfCommandsIsGone(@TempDir Path dir) {
+        Harness h = harness(dir);
+        for (String gone : new String[] {
+            "status", "perf", "hotspots", "where", "why", "entities", "worlds",
+            "incidents", "inspect", "help"}) {
+            assertTrue(h.run(admin(), "lagradar " + gone).startsWith("SYNTAX:"),
+                    "'" + gone + "' should no longer exist");
+        }
+    }
+
+    @Test
+    void unknownSubcommandIsRejected(@TempDir Path dir) {
+        assertTrue(harness(dir).run(admin(), "lagradar wat").startsWith("SYNTAX:"));
     }
 
     // --------------------------------------------------------------- permissions
 
     @Test
-    void basicAccessDoesNotGrantHotspots(@TempDir Path dir) {
+    void lookingDoesNotGrantReportOrReload(@TempDir Path dir) {
         Harness h = harness(dir);
         TestSource viewer = new TestSource().grant(Permissions.USE);
 
-        assertFalse(h.run(viewer, "lagradar status").startsWith("SYNTAX:"));
-        assertTrue(h.run(viewer, "lagradar hotspots").startsWith("SYNTAX:"),
-                "hotspots must be gated separately from basic viewing");
+        for (String allowed : new String[] {"", "info", "here", "history"}) {
+            assertFalse(h.run(viewer, ("lagradar " + allowed).trim()).startsWith("SYNTAX:"),
+                    "viewer was refused '" + allowed + "'");
+        }
+        assertTrue(h.run(viewer, "lagradar report").startsWith("SYNTAX:"));
+        assertTrue(h.run(viewer, "lagradar reload").startsWith("SYNTAX:"),
+                "a viewer must not be able to change configuration");
     }
 
     @Test
-    void adminImpliesEveryOtherNode(@TempDir Path dir) {
+    void adminImpliesEverything(@TempDir Path dir) {
         Harness h = harness(dir);
-        TestSource admin = admin();
-
-        for (String sub : new String[] {
-            "status", "perf", "hotspots", "entities", "worlds", "incidents", "reload"}) {
-            assertFalse(h.run(admin, "lagradar " + sub).startsWith("SYNTAX:"),
+        for (String sub : new String[] {"", "info", "here", "history", "report", "reload"}) {
+            assertFalse(h.run(admin(), ("lagradar " + sub).trim()).startsWith("SYNTAX:"),
                     "admin was refused '" + sub + "'");
         }
     }
 
     @Test
-    void noPermissionsMeansNoAccessAtAll(@TempDir Path dir) {
-        assertTrue(harness(dir).run(new TestSource(), "lagradar status").startsWith("SYNTAX:"));
+    void noPermissionsMeansNoAccess(@TempDir Path dir) {
+        assertTrue(harness(dir).run(new TestSource(), "lagradar").startsWith("SYNTAX:"));
     }
 
-    @Test
-    void reloadIsGatedSeparatelyFromViewing(@TempDir Path dir) {
-        Harness h = harness(dir);
-        TestSource viewer = new TestSource().grant(Permissions.USE, Permissions.HOTSPOTS);
-        assertTrue(h.run(viewer, "lagradar reload").startsWith("SYNTAX:"),
-                "a moderator with view access must not be able to change configuration");
-    }
-
-    // -------------------------------------------------------------------- inspect
+    // ---------------------------------------------------------------------- here
 
     @Test
-    void inspectHereFailsGracefullyWithoutAPosition(@TempDir Path dir) {
-        // Console has no position. This must explain itself rather than throw.
-        String out = harness(dir).run(admin(), "lagradar inspect here");
+    void hereFailsGracefullyFromConsole(@TempDir Path dir) {
+        String out = harness(dir).run(admin(), "lagradar here");
         assertTrue(out.toLowerCase(Locale.ROOT).contains("console"), out);
         assertFalse(out.startsWith("SYNTAX:"));
     }
 
     @Test
-    void inspectHereWorksForAPositionedSource(@TempDir Path dir) {
+    void hereWorksForAPositionedSource(@TempDir Path dir) {
         TestSource player = admin().at(new Pos(new WorldRef("world", "overworld"), 8, 64, 8));
-        String out = harness(dir).run(player, "lagradar inspect here");
-        assertTrue(out.contains("Inspect"), out);
+        assertTrue(harness(dir).run(player, "lagradar here").contains("Here"));
     }
 
     @Test
-    void inspectingAnUnknownWorldSaysSo(@TempDir Path dir) {
-        String out = harness(dir).run(admin(), "lagradar inspect nowhere 0 0");
-        assertTrue(out.contains("No world called"), out);
+    void hereRejectsAnUnknownWorld(@TempDir Path dir) {
+        assertTrue(harness(dir).run(admin(), "lagradar here nowhere 0 0")
+                .toLowerCase(Locale.ROOT).contains("no world called"));
     }
 
     @Test
-    void inspectingAnUnloadedChunkSaysSo(@TempDir Path dir) {
-        String out = harness(dir).run(admin(), "lagradar inspect world 9999 9999");
-        assertTrue(out.toLowerCase(Locale.ROOT).contains("not loaded"), out);
+    void hereSaysWhenAChunkIsNotLoaded(@TempDir Path dir) {
+        assertTrue(harness(dir).run(admin(), "lagradar here world 9999 9999")
+                .toLowerCase(Locale.ROOT).contains("not loaded"));
     }
 
     // ------------------------------------------------------------------- content
 
     @Test
     void statusFitsInAChatWindow(@TempDir Path dir) {
-        String out = harness(dir).run(admin(), "lagradar status");
-        assertTrue(out.split("\n").length <= 12,
+        String out = harness(dir).run(admin(), "lagradar");
+        assertTrue(out.split("\n").length <= 14,
                 "status is " + out.split("\n").length + " lines:\n" + out);
     }
 
     @Test
-    void healthyServerStatusSaysSoPlainly(@TempDir Path dir) {
-        assertTrue(harness(dir).run(admin(), "lagradar status")
+    void statusListsTheOtherCommands(@TempDir Path dir) {
+        // With five commands a help screen is more overhead than help, so the main
+        // screen has to carry discovery.
+        String out = harness(dir).run(admin(), "lagradar");
+        for (String command : new String[] {"/lr info", "/lr here", "/lr history", "/lr report"}) {
+            assertTrue(out.contains(command), "status omits " + command);
+        }
+    }
+
+    @Test
+    void healthyServerSaysSoPlainly(@TempDir Path dir) {
+        assertTrue(harness(dir).run(admin(), "lagradar")
                 .toLowerCase(Locale.ROOT).contains("healthy"));
     }
 
     @Test
-    void hotspotsOnAHealthyServerExplainsWhyItIsEmpty(@TempDir Path dir) {
-        // An empty list must read as an answer, not as a broken command.
-        String out = harness(dir).run(admin(), "lagradar hotspots").toLowerCase(Locale.ROOT);
-        assertTrue(out.contains("nothing unusual") || out.contains("running fine"), out);
+    void infoIsLongerButStillFitsAScreen(@TempDir Path dir) {
+        String out = harness(dir).run(admin(), "lagradar info");
+        assertTrue(out.split("\n").length <= 26,
+                "info is " + out.split("\n").length + " lines:\n" + out);
     }
 
     @Test
-    void incidentsOnACleanServerIsReassuringNotEmpty(@TempDir Path dir) {
-        assertTrue(harness(dir).run(admin(), "lagradar incidents")
-                .toLowerCase(Locale.ROOT).contains("no incidents"));
+    void infoCarriesWhatUsedToNeedFourCommands(@TempDir Path dir) {
+        String out = harness(dir).run(admin(), "lagradar info");
+        assertTrue(out.contains("Tick time"), out);
+        assertTrue(out.contains("TPS"), out);
+        assertTrue(out.contains("Worst tick"), out);
+        assertTrue(out.contains("Loaded"), out);
     }
 
     @Test
-    void requestingAnUnknownIncidentSuggestsTheList(@TempDir Path dir) {
-        String out = harness(dir).run(admin(), "lagradar incidents 999");
-        assertTrue(out.contains("No incident #999"), out);
-        assertTrue(out.contains("/lagradar incidents"), out);
-    }
-
-    @Test
-    void worldsListsEveryDimension(@TempDir Path dir) {
-        String out = harness(dir).run(admin(), "lagradar worlds");
-        assertTrue(out.contains("world"), out);
-        assertTrue(out.contains("world_nether"), out);
-    }
-
-    @Test
-    void entitiesCanBeFilteredToOneWorld(@TempDir Path dir) {
+    void nothingWrapsInADefaultChatWindow(@TempDir Path dir) {
+        // Wrapped lines were the single biggest readability complaint, so this is
+        // asserted rather than eyeballed.
         Harness h = harness(dir);
-        assertTrue(h.run(admin(), "lagradar entities world_nether").contains("Hostile"),
-                "the nether has hostiles and no items");
-    }
-
-    @Test
-    void filteringToAnUnknownWorldSaysSo(@TempDir Path dir) {
-        assertTrue(harness(dir).run(admin(), "lagradar entities nowhere").contains("No world called"));
-    }
-
-    @Test
-    void helpListsEveryCommandAndTheAliases(@TempDir Path dir) {
-        String out = harness(dir).run(admin(), "lagradar help");
-        for (String command : new String[] {
-            "status", "perf", "hotspots", "entities", "worlds", "incidents", "inspect",
-            "report", "reload"}) {
-            assertTrue(out.contains(command), "help omits " + command);
+        for (String sub : new String[] {"", "info", "history"}) {
+            for (String line : h.run(admin(), ("lagradar " + sub).trim()).split("\n")) {
+                assertTrue(line.length() <= 70,
+                        "line is " + line.length() + " chars in '" + sub + "': " + line);
+            }
         }
-        assertTrue(out.contains("/lr"), "help should mention the aliases");
+    }
+
+    @Test
+    void historyOnACleanServerIsReassuring(@TempDir Path dir) {
+        assertTrue(harness(dir).run(admin(), "lagradar history")
+                .toLowerCase(Locale.ROOT).contains("no lag recorded"));
+    }
+
+    @Test
+    void unknownHistoryEntrySuggestsTheList(@TempDir Path dir) {
+        String out = harness(dir).run(admin(), "lagradar history 999");
+        assertTrue(out.contains("#999"), out);
+        assertTrue(out.contains("/lr history"), out);
     }
 
     @Test
@@ -303,13 +325,11 @@ class CommandTest {
         Harness h = harness(dir);
         String out = h.run(admin(), "lagradar reload");
         assertTrue(h.reloads().contains("reloaded"));
-        assertTrue(out.toLowerCase(Locale.ROOT).contains("history was kept"),
-                "admins should be told a reload is not destructive: " + out);
+        assertTrue(out.toLowerCase(Locale.ROOT).contains("history was kept"), out);
     }
 
     @Test
-    void everyViewRendersOnACompletelyFreshEngine(@TempDir Path dir) {
-        // A command run one second after startup must render, not throw.
+    void everyViewRendersOnAFreshEngine(@TempDir Path dir) {
         FakeClock clock = new FakeClock();
         FakePlatformBridge bridge = new FakePlatformBridge(clock, dir)
                 .addWorld(new FakeWorld("world", "overworld"));
@@ -322,9 +342,8 @@ class CommandTest {
                 () -> { }, source -> { }).build());
         Harness fresh = new Harness(dispatcher, engine, new ArrayList<>());
 
-        for (String sub : new String[] {
-            "status", "perf", "hotspots", "entities", "worlds", "incidents", "help"}) {
-            String out = assertDoesNotThrow(() -> fresh.run(admin(), "lagradar " + sub),
+        for (String sub : new String[] {"", "info", "history"}) {
+            String out = assertDoesNotThrow(() -> fresh.run(admin(), ("lagradar " + sub).trim()),
                     "'" + sub + "' threw on a fresh engine");
             assertFalse(out.isBlank(), "'" + sub + "' rendered nothing on a fresh engine");
         }

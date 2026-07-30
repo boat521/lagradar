@@ -28,12 +28,30 @@ explanation:
 You follow it up:
 
 ```
--- Lag Radar | Where -----------------------
+-- Lag Radar | Info ------------------------
 
-  1. 2,940 items at x24 z-8
-     appeared just before the slowdown
+  Server is LAGGING   started 2m 51s ago
 
-  /lr why   why these, and how sure
+  Tick time   73ms
+  TPS         13.7
+  Worst tick  388ms   in the last minute
+  Memory      34%   GC 1%
+
+  Suspicious
+   1. 2,940 items at x24 z8  moderate evidence
+    -> 2,940 items, 479 villagers, more across 35 chunks  [observed]
+    -> Far busier than a normal chunk here  [observed]
+    -> Appeared just before the slowdown  [correlated]
+    -> Villagers are the most expensive mob to tick  [pattern]
+
+  Loaded
+   Items         2,940
+   Villagers       479
+   Hoppers          11
+
+  observed        measured. reliable.
+  correlated      same time. not proof.
+  pattern         usually expensive.
 ```
 
 And check the health of the server at a glance:
@@ -41,18 +59,19 @@ And check the health of the server at a glance:
 ```
 -- Lag Radar ------------------------
 
-  Server is LAGGING   started 2m 46s ago
+  Server is LAGGING   started 2m 48s ago
 
-  Tick time  70ms
-  TPS        14.4
+  Tick time  73ms
+  TPS        13.7
 
   Likely cause
-    2,940 items at x24 z-8
+    2,940 items at x24 z8
     It appeared just before things slowed down.
 
-  /lr where  the exact spot
-  /lr why    how sure, and why
-  Lag Radar 1.0.0 costs 0.05ms per tick
+  /lr info     everything, with evidence
+  /lr here     what is in this chunk
+  /lr history  past lag
+  /lr report   a file you can share
 ```
 
 *(All output above is real, captured from a Paper 26.2 test server.)*
@@ -70,7 +89,7 @@ Lag Radar labels every single claim with what it actually establishes:
 |---|---|---|
 | `observed` | Directly measured. Reliable. | "3,000 items across 30 chunks" |
 | `correlated` | Happened at the same time as the slowdown. Suggestive, not proof. | "This area grew 4.7x shortly before performance degraded" |
-| `known pattern` | General knowledge about what tends to be expensive. Not a measurement of *your* server. | "Hoppers poll for items every tick whether or not anything is moving" |
+| `pattern` | General knowledge about what tends to be expensive. Not a measurement of *your* server. | "Hoppers poll for items every tick whether or not anything is moving" |
 
 Some consequences of taking that seriously:
 
@@ -140,8 +159,7 @@ plugin installed:
 
 The difference is smaller than the measurement's own variance, so the overhead could not
 be isolated above noise. Lag Radar's internal instrumentation reports **0.033 ms/tick**,
-which `/lagradar status` shows you continuously so you can audit the claim rather than
-trust it. Method and caveats: [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+which every `/lr report` includes so you can check the claim rather than trust it. Method and caveats: [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ---
 
@@ -170,14 +188,16 @@ Full guide: [docs/INSTALLATION.md](docs/INSTALLATION.md)
 
 ## Commands
 
-`/lagradar`, or `/lr`, or `/radar`.
+Five commands. `/lagradar`, `/lr`, or `/radar`.
 
 | Command | What it answers |
 |---|---|
-| `status` | Is my server all right? |
-| `where` | Which spot is causing it |
-| `why` | Full evidence, and how sure |
-| `perf [1m\|5m\|15m]` | How bad is the tick time, including percentiles |
+| **`/lr`** | Is anything wrong? Verdict, tick time, TPS, and the one likely cause |
+| **`/lr info`** | Everything: evidence, suspicious areas, worst tick, memory, what's loaded |
+| **`/lr here`** | Exactly what is in this chunk, by type name |
+| **`/lr history`** | Past lag. `/lr history 3` opens one in full |
+| **`/lr report`** | Writes a file to share, with names and IPs stripped |
+| **`/lr reload`** | Re-read the config (admin) |
 
 | `entities [world]` | What is loaded, by category and estimated cost |
 | `worlds` | Which dimension carries the load |
@@ -186,7 +206,7 @@ Full guide: [docs/INSTALLATION.md](docs/INSTALLATION.md)
 | `report` | Write a shareable diagnostic report |
 | `reload` | Re-read config without restarting |
 
-Full reference with real output: [docs/COMMANDS.md](docs/COMMANDS.md)
+Full reference: [docs/COMMANDS.md](docs/COMMANDS.md)
 
 ---
 

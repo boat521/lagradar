@@ -74,7 +74,7 @@ How hard Lag Radar works. **These are the settings with an actual performance co
 | `census-interval-degraded` | `5` | While your server is struggling, count more often, so the hotspot data recorded during an incident is actually useful afterwards. |
 | `census-budget-ms` | `1.5` | **Maximum time per tick spent counting.** A hard cap, not a target. Lag Radar spreads work across many ticks rather than exceeding it, which is why it cannot cause a lag spike itself no matter how large your world is. Clamped to 0–10 ms. |
 | `top-chunks-per-world` | `64` | How many individual chunks to remember per world. Higher finds smaller clusters and uses slightly more memory. Clamped to 8–512. |
-| `self-cost-tracking` | `true` | Measure and report Lag Radar's own overhead in `/lagradar status`, so you can check the claims rather than trust them. |
+| `self-cost-tracking` | `true` | Measure Lag Radar's own overhead and include it in generated reports, so you can check the claims rather than trust them. |
 
 **Cost of changing these:** `census-budget-ms` is the one that matters. It is the ceiling
 on per-tick diagnostic work. Raising it to 5 ms would let Lag Radar use 10% of a tick;

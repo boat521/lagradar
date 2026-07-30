@@ -15,7 +15,6 @@
  */
 package com.lagradar.command.views;
 
-import com.lagradar.LagRadar;
 import com.lagradar.census.EntityCategory;
 import com.lagradar.config.LagRadarConfig;
 import com.lagradar.engine.EngineState;
@@ -162,20 +161,21 @@ public final class StatusView {
         return what + " at x" + hotspot.blockX() + " z" + hotspot.blockZ();
     }
 
+    /**
+     * The command list, so there is nothing to discover elsewhere.
+     *
+     * <p>With five commands a help screen is more overhead than help, so they are simply
+     * listed here where somebody will already be looking.
+     */
     private static void addFooter(List<LrText> lines, EngineState state) {
-        if (state.isDegraded()) {
-            lines.add(command("/lr where", "the exact spot"));
-            lines.add(command("/lr why", "how sure, and why"));
-        } else {
-            lines.add(command("/lr perf", "tick time detail"));
-        }
-        lines.add(LrText.of(String.format(Locale.ROOT, "  %s %s costs %.2fms per tick",
-                LagRadar.NAME, LagRadar.VERSION, state.selfCostMillisPerTick()),
-                LrColor.DARK_GRAY));
+        lines.add(command("/lr info", "everything, with evidence"));
+        lines.add(command("/lr here", "what is in this chunk"));
+        lines.add(command("/lr history", "past lag"));
+        lines.add(command("/lr report", "a file you can share"));
     }
 
     /** Command hints are padded to a fixed column so the descriptions line up. */
-    private static final int COMMAND_COLUMN = 11;
+    private static final int COMMAND_COLUMN = 13;
 
     private static LrText command(String command, String description) {
         String padding = " ".repeat(Math.max(1, COMMAND_COLUMN - command.length()));

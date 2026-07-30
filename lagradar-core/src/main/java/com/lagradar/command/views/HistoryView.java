@@ -31,19 +31,19 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Past lag, so an admin can answer "did this happen before" and "what changed". */
-public final class IncidentsView {
+public final class HistoryView {
 
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("MMM d HH:mm").withZone(ZoneId.systemDefault());
 
-    private IncidentsView() {
+    private HistoryView() {
         throw new AssertionError("No instances.");
     }
 
     public static LrText renderList(
             List<Incident> incidents, java.util.Optional<Incident> current, long nowMillis) {
         List<LrText> lines = new ArrayList<>(12);
-        lines.add(Views.title("Incidents"));
+        lines.add(Views.title("History"));
 
         // The incident happening right now is the one an admin most wants to see,
         // and omitting it made this screen claim nothing was wrong mid-incident.
@@ -60,14 +60,14 @@ public final class IncidentsView {
         });
 
         if (incidents.isEmpty() && current.isEmpty()) {
-            lines.add(Views.nothingToShow("No incidents recorded. That is good news."));
+            lines.add(Views.nothingToShow("No lag recorded. That is good news."));
             return LrText.lines(lines);
         }
 
         for (Incident incident : incidents) {
             lines.add(LrText.concat(
                     LrText.of("  " + incident.reference() + " ", LrColor.AQUA)
-                            .runOnClick("/lagradar incidents " + incident.id())
+                            .runOnClick("/lr history " + incident.id())
                             .hover("Show full detail"),
                     LrText.of(TIME.format(Instant.ofEpochMilli(incident.startedAtMillis())), LrColor.GRAY),
                     LrText.of("  " + incident.peakSeverity().displayName(),
@@ -77,13 +77,13 @@ public final class IncidentsView {
                             LrColor.DARK_GRAY)));
         }
 
-        lines.add(Views.hint("Click an incident for the conditions recorded at the time."));
+        lines.add(Views.hint("Click one to see what the server looked like at the time."));
         return LrText.lines(lines);
     }
 
     public static LrText renderDetail(Incident incident, long nowMillis) {
         List<LrText> lines = new ArrayList<>(16);
-        lines.add(Views.title("Incident " + incident.reference()));
+        lines.add(Views.title("Lag " + incident.reference()));
 
         lines.add(LrText.concat(
                 LrText.of("  Started ", LrColor.GRAY),

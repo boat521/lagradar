@@ -58,8 +58,8 @@ could not be isolated on this hardware.
 
 Lag Radar's own instrumentation reports **0.033 ms/tick**, which is consistent with being
 below that noise floor, and works out to roughly 0.1% of a 32 ms tick under heavier load.
-`/lagradar status` displays this figure continuously so the claim can be audited rather
-than taken on trust.
+Every generated report includes this figure, so the claim can be checked rather than
+taken on trust.
 
 ### Caveats
 

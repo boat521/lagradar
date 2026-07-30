@@ -43,12 +43,30 @@ Not "server lag detected":
 ### Then you investigate
 
 ```
--- Lag Radar | Where -----------------------
+-- Lag Radar | Info ------------------------
 
-  1. 2,940 items at x24 z-8
-     appeared just before the slowdown
+  Server is LAGGING   started 2m 51s ago
 
-  /lr why   why these, and how sure
+  Tick time   73ms
+  TPS         13.7
+  Worst tick  388ms   in the last minute
+  Memory      34%   GC 1%
+
+  Suspicious
+   1. 2,940 items at x24 z8  moderate evidence
+    -> 2,940 items, 479 villagers, more across 35 chunks  [observed]
+    -> Far busier than a normal chunk here  [observed]
+    -> Appeared just before the slowdown  [correlated]
+    -> Villagers are the most expensive mob to tick  [pattern]
+
+  Loaded
+   Items         2,940
+   Villagers       479
+   Hoppers          11
+
+  observed        measured. reliable.
+  correlated      same time. not proof.
+  pattern         usually expensive.
 ```
 
 Coordinates are block coordinates — click to inspect, or teleport straight there.
@@ -62,8 +80,8 @@ Lag Radar labels every claim with what it establishes:
 
 - **observed** — directly measured. Reliable.
 - **correlated** — happened at the same time. Suggestive, not proof.
-- **known pattern** — general knowledge about what tends to be expensive, not a
-  measurement of your server.
+- **pattern** — general knowledge about what tends to be expensive, not a measurement
+  of your server.
 
 And it takes that seriously:
 
@@ -76,9 +94,8 @@ And it takes that seriously:
 
 ### What it monitors
 
-TPS · MSPT with p95/p99 percentiles · tick spikes · memory and GC time · players · loaded
-chunks · entities and block entities by category · per-dimension load — with 15 minutes of
-history as inline sparklines.
+TPS · tick time · worst tick · memory and GC · entities and block entities by category ·
+per-dimension load.
 
 ### What it detects
 
@@ -104,7 +121,7 @@ same per tick as a 100-chunk one.
 
 Measured on Paper 26.2 under identical load, the overhead was **smaller than the
 measurement's own run-to-run variance**. Internal instrumentation reports 0.033 ms/tick,
-shown continuously in `/lagradar status` so you can audit the claim rather than trust it.
+included in every `/lr report`, so you can check it rather than trust it.
 
 ### No telemetry. At all.
 
@@ -119,10 +136,9 @@ download statistics.
 
 `/lagradar` · `/lr` · `/radar`
 
-`status` · `where` · `why` · `perf` · `entities` · `worlds` · `incidents` · `inspect` · `report`
-· `reload` · `help`
+Five commands: `info` · `here` · `history` · `report` · `reload`
 
-Eight granular permission nodes, all defaulting to operator.
+Four permission nodes, all defaulting to operator.
 
 ### Works alongside Spark
 

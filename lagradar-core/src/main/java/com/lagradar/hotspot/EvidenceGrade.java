@@ -48,7 +48,7 @@ public enum EvidenceGrade {
      *
      * <p>Example: "Dense hopper chains are a known tick-cost pattern."
      */
-    KNOWN_PATTERN("known pattern", "A pattern known to be expensive in general.");
+    KNOWN_PATTERN("pattern", "A pattern known to be expensive in general.");
 
     private final String label;
     private final String explanation;

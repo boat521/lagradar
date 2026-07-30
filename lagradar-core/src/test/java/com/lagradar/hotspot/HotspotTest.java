@@ -206,7 +206,8 @@ class HotspotTest {
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("expected correlated evidence: " + reasons));
 
-        assertTrue(correlated.text().contains("grew"));
+        assertTrue(correlated.text().toLowerCase(Locale.ROOT).contains("grew"),
+                correlated.text());
         String lower = correlated.text().toLowerCase(Locale.ROOT);
         assertFalse(lower.contains("caus"), "temporal coincidence is correlation, not causation");
         assertFalse(lower.contains("because"));
@@ -230,7 +231,8 @@ class HotspotTest {
 
         assertTrue(reasons.stream().noneMatch(r -> r.grade() == EvidenceGrade.CORRELATED),
                 "growth that did not line up with the slowdown is just a measurement");
-        assertTrue(reasons.stream().anyMatch(r -> r.text().contains("grown")));
+        assertTrue(reasons.stream().anyMatch(
+                r -> r.text().toLowerCase(Locale.ROOT).contains("grown")), reasons.toString());
     }
 
     @Test
