@@ -124,9 +124,9 @@ public final class ReasonBuilder {
         }
 
         String area = hotspot.chunkCount() == 1
-                ? "in 1 chunk"
-                : "across " + hotspot.chunkCount() + " chunks";
-        reasons.add(Reason.observed(String.join(", ", parts) + " " + area));
+                ? " in 1 chunk"
+                : " across " + hotspot.chunkCount() + " chunks";
+        reasons.add(Reason.observed(capitalise(String.join(", ", parts) + area)));
 
         double weighted = scorer.weightedCost(counts);
         double density = weighted / Math.max(serverMedian, 1.0) / Math.max(hotspot.chunkCount(), 1);
@@ -136,7 +136,7 @@ public final class ReasonBuilder {
             String comparison = density >= 100.0
                     ? "Far busier than a normal chunk here"
                     : String.format(Locale.ROOT,
-                            "About %.0fx a normal chunk here", density);
+                            "About %.0fx the load of a normal chunk here", density);
             reasons.add(Reason.observed(comparison));
         }
     }
@@ -169,6 +169,14 @@ public final class ReasonBuilder {
         }
     }
 
+    /** Sentence-cases generated text, since counts naturally start with a digit. */
+    private static String capitalise(String text) {
+        if (text.isEmpty() || !Character.isLetter(text.charAt(0))) {
+            return text;
+        }
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
     private void addKnownPatterns(List<Reason> reasons, CategoryCounts counts) {
         int hoppers = counts.of(BlockEntityCategory.HOPPER);
         if (hoppers >= DENSE_HOPPER_THRESHOLD) {
@@ -185,7 +193,7 @@ public final class ReasonBuilder {
         int items = counts.of(EntityCategory.ITEM);
         if (items >= 1000) {
             reasons.add(Reason.knownPattern(
-                    "Lots of dropped items cost more when they cannot stack"));
+                    "Dropped items cost more when they cannot stack"));
         }
 
         int minecarts = counts.of(EntityCategory.MINECART);

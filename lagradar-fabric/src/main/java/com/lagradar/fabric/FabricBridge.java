@@ -192,20 +192,30 @@ final class FabricBridge implements PlatformBridge {
             return WALK_COMPLETE;
         }
 
-        Set<Long> tracked = loadedChunks.get(ref.name());
-        if (tracked == null || tracked.isEmpty()) {
+        // Entity positions are gathered once per pass and reused across resumptions.
+        Map<Long, CategoryCounts> entityCounts = resumeToken == 0L || pendingEntityCounts == null
+                ? gatherEntityCounts(level)
+                : pendingEntityCounts;
+        pendingEntityCounts = entityCounts;
+
+        Set<Long> tracked = loadedChunks.computeIfAbsent(
+                ref.name(), key -> ConcurrentHashMap.newKeySet());
+
+        // Any chunk holding an entity is loaded by definition, so it is folded into the
+        // tracked set. Chunk load events only start arriving once the mod is initialised,
+        // and spawn chunks load before that -- which meant a farm sitting in a spawn chunk
+        // was invisible to the census while /lr here could see it perfectly well. Self
+        // healing here is better than trying to enumerate loaded chunks, which Minecraft 26
+        // does not expose.
+        tracked.addAll(entityCounts.keySet());
+
+        if (tracked.isEmpty()) {
             return WALK_COMPLETE;
         }
 
         // A snapshot, so chunks loading or unloading mid-walk cannot corrupt the sweep.
         List<Long> chunks = new ArrayList<>(tracked);
         Collections.sort(chunks);
-
-        // Entity positions are gathered once per pass and reused across resumptions.
-        Map<Long, CategoryCounts> entityCounts = resumeToken == 0L || pendingEntityCounts == null
-                ? gatherEntityCounts(level)
-                : pendingEntityCounts;
-        pendingEntityCounts = entityCounts;
 
         int index = (int) Math.clamp(resumeToken, 0L, chunks.size());
         while (index < chunks.size()) {

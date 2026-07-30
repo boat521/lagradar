@@ -121,10 +121,6 @@ public final class LagRadarMod implements DedicatedServerModInitializer {
         this.scheduler = new FabricScheduler(server);
         this.bridge = new FabricBridge(server, scheduler, logger, permissions);
 
-        // Chunks loaded before this point were missed, so seed from what is loaded now.
-        server.getAllLevels().forEach(level ->
-                level.getChunkSource().chunkMap.size());
-
         this.engine = new DiagnosticsEngine(bridge, loadConfig(),
                 System::currentTimeMillis, System::nanoTime);
         engine.start();

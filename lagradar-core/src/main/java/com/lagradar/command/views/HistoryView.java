@@ -60,7 +60,7 @@ public final class HistoryView {
         });
 
         if (incidents.isEmpty() && current.isEmpty()) {
-            lines.add(Views.nothingToShow("No lag recorded. That is good news."));
+            lines.add(Views.nothingToShow("No lag recorded yet"));
             return LrText.lines(lines);
         }
 
@@ -77,7 +77,7 @@ public final class HistoryView {
                             LrColor.DARK_GRAY)));
         }
 
-        lines.add(Views.hint("Click one to see what the server looked like at the time."));
+        lines.add(Views.hint("Click one for the conditions at the time"));
         return LrText.lines(lines);
     }
 
@@ -121,7 +121,7 @@ public final class HistoryView {
 
         lines.add(LrText.empty());
         if (incident.contributors().isEmpty()) {
-            lines.add(Views.nothingToShow("No suspicious areas were recorded during this incident."));
+            lines.add(Views.nothingToShow("No suspicious areas were recorded"));
         } else {
             lines.add(LrText.of("  Suspicious at the time", LrColor.GRAY));
             for (Contributor contributor : incident.contributors()) {

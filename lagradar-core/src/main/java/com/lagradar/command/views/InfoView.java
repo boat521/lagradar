@@ -129,7 +129,7 @@ public final class InfoView {
         lines.add(LrText.empty());
 
         if (!state.hasCensusData()) {
-            lines.add(LrText.of("  Still counting what is loaded.", LrColor.GRAY));
+            lines.add(LrText.of("  Still counting what is loaded", LrColor.GRAY));
             return;
         }
 
@@ -140,10 +140,10 @@ public final class InfoView {
 
         if (areas.isEmpty()) {
             if (state.isDegraded()) {
-                lines.add(LrText.of("  Nothing in the world looks unusual.", LrColor.GRAY));
-                lines.add(LrText.of("  Probably code. Try /spark profiler.", LrColor.DARK_GRAY));
+                lines.add(LrText.of("  Nothing in the world looks unusual", LrColor.GRAY));
+                lines.add(LrText.of("  Likely in code rather than a place", LrColor.DARK_GRAY));
             } else {
-                lines.add(LrText.of("  Nothing suspicious.", LrColor.GRAY));
+                lines.add(LrText.of("  Nothing suspicious", LrColor.GRAY));
             }
             return;
         }
@@ -224,11 +224,11 @@ public final class InfoView {
         }
 
         lines.add(LrText.empty());
-        lines.add(LrText.of("  observed", LrColor.WHITE)
-                .append(LrText.of("        measured. reliable.", LrColor.DARK_GRAY)));
-        lines.add(LrText.of("  correlated", LrColor.YELLOW)
-                .append(LrText.of("      same time. not proof.", LrColor.DARK_GRAY)));
-        lines.add(LrText.of("  pattern", LrColor.GRAY)
-                .append(LrText.of("         usually expensive.", LrColor.DARK_GRAY)));
+        lines.add(LrText.of("  Observed", LrColor.WHITE)
+                .append(LrText.of("     Measured directly", LrColor.DARK_GRAY)));
+        lines.add(LrText.of("  Correlated", LrColor.YELLOW)
+                .append(LrText.of("   Same timing, not proof", LrColor.DARK_GRAY)));
+        lines.add(LrText.of("  Pattern", LrColor.GRAY)
+                .append(LrText.of("      Usually expensive", LrColor.DARK_GRAY)));
     }
 }

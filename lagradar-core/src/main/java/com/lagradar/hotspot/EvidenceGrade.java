@@ -33,14 +33,14 @@ public enum EvidenceGrade {
      *
      * <p>Example: "3,412 item entities across 4 chunks."
      */
-    OBSERVED("observed", "Something Lag Radar measured directly."),
+    OBSERVED("Observed", "Something Lag Radar measured directly."),
 
     /**
      * Co-occurred in time with the degradation. Not causation.
      *
      * <p>Example: "This cluster grew 8x in the 90s before tick time rose."
      */
-    CORRELATED("correlated", "Happened at the same time. That is suggestive, not proof."),
+    CORRELATED("Correlated", "Happened at the same time. That is suggestive, not proof."),
 
     /**
      * Matches a documented cost pattern. Domain knowledge, not measurement of this
@@ -48,7 +48,7 @@ public enum EvidenceGrade {
      *
      * <p>Example: "Dense hopper chains are a known tick-cost pattern."
      */
-    KNOWN_PATTERN("pattern", "A pattern known to be expensive in general.");
+    KNOWN_PATTERN("Pattern", "A pattern known to be expensive in general.");
 
     private final String label;
     private final String explanation;

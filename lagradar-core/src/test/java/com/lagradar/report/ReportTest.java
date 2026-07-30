@@ -159,8 +159,8 @@ class ReportTest {
     void everyReasonShowsItsEvidenceGrade() {
         String markdown = new MarkdownReportWriter(new Redactor(true))
                 .write(sampleReport(List.of(growingFarm())));
-        assertTrue(markdown.contains("_[observed]_"));
-        assertTrue(markdown.contains("_[correlated]_"));
+        assertTrue(markdown.contains("_[Observed]_"));
+        assertTrue(markdown.contains("_[Correlated]_"));
     }
 
     @Test

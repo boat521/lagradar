@@ -70,7 +70,7 @@ class AlertTest {
         // Block coordinates, not chunk coordinates: an admin can teleport to these.
         assertTrue(out.contains("-408, 1176"), "must name the suspicious area: " + out);
         assertTrue(out.contains("/lr info"), "must offer a next step: " + out);
-        assertTrue(out.contains("correlated"), "must show what the evidence is worth: " + out);
+        assertTrue(out.contains("Correlated"), "must show what the evidence is worth: " + out);
     }
 
     @Test

@@ -45,7 +45,7 @@ public final class HereView {
         lines.add(Views.title("Here"));
 
         if (!detail.loaded()) {
-            lines.add(Views.nothingToShow("That chunk is not loaded, so there is nothing to count."));
+            lines.add(Views.nothingToShow("That chunk is not loaded"));
             return LrText.lines(lines);
         }
 
@@ -62,7 +62,7 @@ public final class HereView {
         appendTypes(lines, "Block entities", detail.blockEntityTypes());
 
         if (detail.counts().total() == 0) {
-            lines.add(Views.nothingToShow("This chunk is empty."));
+            lines.add(Views.nothingToShow("This chunk is empty"));
         }
         return LrText.lines(lines);
     }
@@ -90,13 +90,19 @@ public final class HereView {
                 new Texts.Alignment[] {Texts.Alignment.LEFT, Texts.Alignment.RIGHT}));
 
         if (types.size() > MAX_TYPES) {
-            lines.add(Views.hint("  and " + (types.size() - MAX_TYPES) + " more types"));
+            lines.add(Views.hint("  and " + (types.size() - MAX_TYPES) + " more"));
         }
     }
 
-    /** Drops the {@code minecraft:} prefix, which is noise in a chat window. */
+    /**
+     * Turns {@code minecraft:trial_spawner} into {@code Trial spawner}.
+     *
+     * <p>The namespace is noise in a chat window, and a raw identifier reads as debug
+     * output rather than as something written for a person.
+     */
     private static String shortName(String typeId) {
         int colon = typeId.indexOf(':');
-        return colon >= 0 ? typeId.substring(colon + 1) : typeId;
+        String name = (colon >= 0 ? typeId.substring(colon + 1) : typeId).replace('_', ' ');
+        return name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 }

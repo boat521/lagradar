@@ -119,8 +119,8 @@ public final class StatusView {
         Contributor top = state.contributors().isEmpty() ? null : state.contributors().get(0);
         if (top == null || top.type() == ContributorType.UNKNOWN) {
             lines.add(LrText.of("  Cause", LrColor.GRAY));
-            lines.add(LrText.of("    Nothing in the world looks unusual.", LrColor.WHITE));
-            lines.add(LrText.of("    Probably code, not a place.", LrColor.DARK_GRAY));
+            lines.add(LrText.of("    Nothing in the world looks unusual", LrColor.WHITE));
+            lines.add(LrText.of("    Likely in code rather than a place", LrColor.DARK_GRAY));
             return;
         }
 
@@ -134,7 +134,7 @@ public final class StatusView {
         boolean correlated = top.reasons().stream()
                 .anyMatch(reason -> reason.grade() == EvidenceGrade.CORRELATED);
         if (correlated) {
-            lines.add(LrText.of("    It appeared just before things slowed down.",
+            lines.add(LrText.of("    Appeared just before things slowed down",
                     LrColor.YELLOW));
         }
     }
@@ -168,10 +168,10 @@ public final class StatusView {
      * listed here where somebody will already be looking.
      */
     private static void addFooter(List<LrText> lines, EngineState state) {
-        lines.add(command("/lr info", "everything, with evidence"));
-        lines.add(command("/lr here", "what is in this chunk"));
-        lines.add(command("/lr history", "past lag"));
-        lines.add(command("/lr report", "a file you can share"));
+        lines.add(command("/lr info", "Everything, with evidence"));
+        lines.add(command("/lr here", "What is in this chunk"));
+        lines.add(command("/lr history", "Past lag"));
+        lines.add(command("/lr report", "A file you can share"));
     }
 
     /** Command hints are padded to a fixed column so the descriptions line up. */

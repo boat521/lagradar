@@ -57,7 +57,7 @@ final class Views {
         return LrText.concat(
                 LrText.of("    " + Glyphs.arrow(), LrColor.DARK_GRAY),
                 LrText.of(reason.text(), Palette.forEvidence(reason.grade())),
-                LrText.of("  [" + reason.grade().label() + "]", LrColor.DARK_GRAY)
+                LrText.of("  " + reason.grade().label(), LrColor.DARK_GRAY)
                         .hover(reason.grade().explanation()));
     }
 
