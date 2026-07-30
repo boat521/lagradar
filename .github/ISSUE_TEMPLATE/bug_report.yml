@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in Lag Radar behaves incorrectly
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this.
+
+        If Lag Radar is running at all, please attach a diagnostic report — run
+        `/lagradar report` and attach the generated `.md` file from
+        `plugins/LagRadar/reports/`. Player names, IP addresses and file paths are
+        stripped automatically, so it is safe to attach.
+
+        That one file answers most of what would otherwise be a long back-and-forth.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did Lag Radar do instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostic report
+      description: Paste or attach the output of `/lagradar report`.
+      placeholder: Attach the .md file, or paste its contents here.
+
+  - type: input
+    id: server-version
+    attributes:
+      label: Server version
+      description: Output of `/version`.
+      placeholder: "Paper 26.2 build 87"
+    validations:
+      required: true
+
+  - type: input
+    id: lagradar-version
+    attributes:
+      label: Lag Radar version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: console
+    attributes:
+      label: Relevant console output
+      description: Any errors or warnings mentioning LagRadar.
+      render: text
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: If you can reproduce it reliably, how?
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I am running a Minecraft version Lag Radar supports (see docs/COMPATIBILITY.md)
+          required: true
+        - label: I am using the latest release of Lag Radar
+          required: true
