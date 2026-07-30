@@ -1,0 +1,35 @@
+name: Wrong or misleading diagnosis
+description: Lag Radar pointed you at something that was not the problem
+labels: ["diagnosis"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports matter more than most bugs.
+
+        Lag Radar's whole value is being trustworthy about what the evidence supports.
+        If it sent you somewhere useless, that is a serious defect even if nothing
+        crashed — please tell us.
+
+  - type: textarea
+    id: what-it-said
+    attributes:
+      label: What did Lag Radar say?
+      description: Paste the alert or the `/lagradar hotspots` output.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-it-was
+    attributes:
+      label: What was actually causing it?
+      description: How did you find out? A Spark profile is very useful here.
+    validations:
+      required: true
+
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostic report
+      description: Attach `/lagradar report` output from around the time, if you have it.

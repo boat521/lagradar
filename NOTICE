@@ -1,0 +1,22 @@
+Lag Radar
+Copyright 2026 the Lag Radar authors
+
+This product includes software developed by the Lag Radar authors.
+
+Licensed under the Apache License, Version 2.0.
+
+--------------------------------------------------------------------------------
+Third-party components
+--------------------------------------------------------------------------------
+
+snakeyaml-engine (org.snakeyaml:snakeyaml-engine)
+  Apache License 2.0
+  Bundled and relocated to com.lagradar.libs.snakeyaml so that Lag Radar cannot
+  conflict with another plugin's copy.
+  https://bitbucket.org/snakeyaml/snakeyaml-engine
+
+Brigadier (com.mojang:brigadier)
+  Compiled against only; provided by the server at runtime. Not bundled.
+
+Paper API (io.papermc.paper:paper-api)
+  Compiled against only; provided by the server at runtime. Not bundled.
