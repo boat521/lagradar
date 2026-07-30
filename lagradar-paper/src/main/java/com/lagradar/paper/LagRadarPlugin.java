@@ -161,7 +161,8 @@ public final class LagRadarPlugin extends JavaPlugin implements Listener {
         Report report = engine.generateReport(now, playerNames);
 
         source.getSender().sendMessage(PaperTextRenderer.render(
-                LrText.of("[" + LagRadar.NAME + "] Writing report…", LrColor.AQUA)));
+                LrText.of("[" + LagRadar.NAME + "] Writing report"
+                        + com.lagradar.text.Glyphs.ellipsis(), LrColor.AQUA)));
 
         scheduler.runAsync(() -> {
             Path directory = getDataFolder().toPath().resolve("reports");
@@ -177,6 +178,7 @@ public final class LagRadarPlugin extends JavaPlugin implements Listener {
                     Files.writeString(directory.resolve("lagradar-" + stamp + ".json"),
                             engine.renderReportJson(report, playerNames), StandardCharsets.UTF_8);
                 }
+                pruneOldReports(directory, engine.config().reports().maxStored());
                 result = LrText.concat(
                         LrText.of("[" + LagRadar.NAME + "] ", LrColor.AQUA),
                         LrText.of("Report written to plugins/" + LagRadar.PLUGIN_NAME
@@ -192,6 +194,43 @@ public final class LagRadarPlugin extends JavaPlugin implements Listener {
             scheduler.runOnServerThread(() ->
                     source.getSender().sendMessage(PaperTextRenderer.render(message)));
         });
+    }
+
+    /**
+     * Deletes the oldest reports beyond {@code maxStored}.
+     *
+     * <p>Lag Radar bounds everything it writes, because a diagnostics tool that quietly
+     * fills a disk has become the problem it was installed to find. Reports are the one
+     * thing an administrator creates by hand, so they are pruned per generation rather
+     * than on a timer.
+     *
+     * <p>Markdown and JSON are counted as one report and removed together.
+     */
+    private void pruneOldReports(Path directory, int maxStored) {
+        if (maxStored <= 0) {
+            return;
+        }
+        try (var stream = Files.list(directory)) {
+            // The filename stamp sorts chronologically, so the name is the timestamp.
+            java.util.List<String> stamps = stream
+                    .map(path -> path.getFileName().toString())
+                    .filter(name -> name.startsWith("lagradar-")
+                            && (name.endsWith(".md") || name.endsWith(".json")))
+                    .map(name -> name.substring("lagradar-".length(), name.lastIndexOf('.')))
+                    .distinct()
+                    .sorted()
+                    .toList();
+
+            int excess = stamps.size() - maxStored;
+            for (int i = 0; i < excess; i++) {
+                String stamp = stamps.get(i);
+                Files.deleteIfExists(directory.resolve("lagradar-" + stamp + ".md"));
+                Files.deleteIfExists(directory.resolve("lagradar-" + stamp + ".json"));
+            }
+        } catch (IOException e) {
+            // Failing to prune is not worth disturbing the report that was just written.
+            logger.warn("Could not prune old reports: " + e.getMessage());
+        }
     }
 
     /** Bridges Paper's command source to the shared command tree. */

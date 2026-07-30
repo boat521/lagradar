@@ -81,9 +81,9 @@ public final class MemoryPressureDetector implements Detector {
 
     private static Severity severityFor(double heapFraction, double gcFraction) {
         if (heapFraction >= 0.95 || gcFraction >= 0.30) {
-            return Severity.SEVERE;
+            return Severity.LAGGING;
         }
-        return Severity.WARN;
+        return Severity.SLOW;
     }
 
     @Override

@@ -76,7 +76,53 @@ public final class AreaClusterer {
         }
 
         hotspots.sort(Comparator.comparingDouble(Hotspot::score).reversed());
-        return List.copyOf(hotspots);
+        return List.copyOf(mergeNeighbours(hotspots));
+    }
+
+    /**
+     * Merges areas whose centres sit close together.
+     *
+     * <p>The span cap stops a diffusely busy world collapsing into one meaningless
+     * "hotspot", but it has a side effect: a genuinely large build gets chopped into
+     * several adjacent areas. A live server reported one villager farm as three separate
+     * entries at x472, which reads as three problems instead of one.
+     *
+     * <p>So after clustering, neighbours within the span are folded into the strongest of
+     * them. The span cap still applies to the flood fill, so a uniform world does not
+     * collapse; only genuinely co-located areas combine.
+     */
+    private List<Hotspot> mergeNeighbours(List<Hotspot> hotspots) {
+        List<Hotspot> merged = new ArrayList<>(hotspots.size());
+        Set<Integer> absorbed = new HashSet<>();
+
+        for (int i = 0; i < hotspots.size(); i++) {
+            if (absorbed.contains(i)) {
+                continue;
+            }
+            Hotspot strongest = hotspots.get(i);
+            CategoryCounts counts = strongest.counts().copy();
+            List<ChunkKey> members = new ArrayList<>(strongest.members());
+            double score = strongest.score();
+
+            for (int j = i + 1; j < hotspots.size(); j++) {
+                Hotspot other = hotspots.get(j);
+                if (absorbed.contains(j) || !other.world().equals(strongest.world())) {
+                    continue;
+                }
+                if (strongest.center().chebyshevDistance(other.center())
+                        > config.hotspots().maxClusterSpan()) {
+                    continue;
+                }
+                absorbed.add(j);
+                counts.add(other.counts());
+                members.addAll(other.members());
+                score += other.score();
+            }
+
+            merged.add(new Hotspot(strongest.world(), strongest.center(),
+                    strongest.chunkSpan(), members, score, counts, List.of()));
+        }
+        return merged;
     }
 
     private Hotspot growArea(

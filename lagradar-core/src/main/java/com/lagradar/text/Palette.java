@@ -34,11 +34,11 @@ public final class Palette {
 
     public static LrColor forSeverity(Severity severity) {
         return switch (severity) {
-            case OK -> LrColor.GREEN;
-            case NOTICE -> LrColor.YELLOW;
-            case WARN -> LrColor.GOLD;
-            case SEVERE -> LrColor.RED;
-            case CRITICAL -> LrColor.DARK_RED;
+            // NOTICE displays as healthy, so it shares the healthy colour. A lone tick
+            // spike should not paint the screen amber.
+            case OK, NOTICE -> LrColor.GREEN;
+            case SLOW -> LrColor.GOLD;
+            case LAGGING -> LrColor.RED;
         };
     }
 

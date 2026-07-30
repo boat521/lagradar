@@ -75,6 +75,7 @@ public final class IncidentTracker {
             List<Finding> findings,
             Severity severity,
             WindowStats window,
+            WindowStats recent,
             Supplier<List<Contributor>> contributors,
             Supplier<Map<String, String>> conditions) {
         long now = clock.getAsLong();
@@ -83,7 +84,7 @@ public final class IncidentTracker {
             if (open == null) {
                 open = new OpenIncident(nextId++, onsetOf(findings, now), conditions.get());
             }
-            open.accumulate(findings, severity, window, now);
+            open.accumulate(findings, severity, window, recent, now);
             maybeSnapshot(contributors, now);
             return Optional.empty();
         }
@@ -179,7 +180,7 @@ public final class IncidentTracker {
         private final Map<String, String> conditionsAtOnset;
         private final Map<String, String> triggers = new LinkedHashMap<>();
 
-        private Severity peakSeverity = Severity.WARN;
+        private Severity peakSeverity = Severity.SLOW;
         private double msptSum;
         private double msptPeak;
         private double msptP95Peak;
@@ -196,7 +197,13 @@ public final class IncidentTracker {
             this.conditionsAtOnset = conditionsAtOnset;
         }
 
-        void accumulate(List<Finding> findings, Severity severity, WindowStats window, long now) {
+        /**
+         * @param recent a short window, used for the peak. A 60-second window reaches
+         *               back before the incident began, so world-generation spikes from
+         *               startup were being recorded as an incident's peak tick time.
+         */
+        void accumulate(List<Finding> findings, Severity severity, WindowStats window,
+                WindowStats recent, long now) {
             healthySinceMillis = -1L;
             peakSeverity = Severity.max(peakSeverity, severity);
             for (Finding finding : findings) {
@@ -205,7 +212,7 @@ public final class IncidentTracker {
             if (window.hasData()) {
                 samples++;
                 msptSum += window.meanMspt();
-                msptPeak = Math.max(msptPeak, window.maxMspt());
+                msptPeak = Math.max(msptPeak, recent.maxMspt());
                 msptP95Peak = Math.max(msptP95Peak, window.p95());
                 tpsMin = Math.min(tpsMin, window.tps());
                 tpsSum += window.tps();

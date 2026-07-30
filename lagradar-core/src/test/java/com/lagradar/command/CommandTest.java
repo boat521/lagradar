@@ -252,7 +252,7 @@ class CommandTest {
     void hotspotsOnAHealthyServerExplainsWhyItIsEmpty(@TempDir Path dir) {
         // An empty list must read as an answer, not as a broken command.
         String out = harness(dir).run(admin(), "lagradar hotspots").toLowerCase(Locale.ROOT);
-        assertTrue(out.contains("no suspicious areas") || out.contains("running normally"), out);
+        assertTrue(out.contains("nothing unusual") || out.contains("running fine"), out);
     }
 
     @Test

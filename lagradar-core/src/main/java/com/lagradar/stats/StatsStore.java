@@ -114,7 +114,7 @@ public final class StatsStore {
         }
 
         if (totalTicks == 0L) {
-            return new WindowStats(span, 0, 0.0, 0.0, 0.0, 0.0, 0.0, WindowStats.TARGET_TPS);
+            return new WindowStats(span, 0, 0.0, 0.0, 0.0, 0.0, 0.0, WindowStats.TARGET_TPS, 0);
         }
 
         double meanMspt = totalNanos / (double) totalTicks / 1_000_000.0;
@@ -126,7 +126,19 @@ public final class StatsStore {
                 MsptHistogram.percentile(merged, totalTicks, 0.95),
                 MsptHistogram.percentile(merged, totalTicks, 0.99),
                 maxNanos / 1_000_000.0,
-                WindowStats.tpsFromMspt(meanMspt));
+                WindowStats.tpsFromMspt(meanMspt),
+                countAtOrAbove(merged, WindowStats.BADLY_OVERRUN_MS));
+    }
+
+    /** Ticks in the merged histogram at or above {@code thresholdMs}. */
+    private static int countAtOrAbove(int[] merged, double thresholdMs) {
+        int total = 0;
+        for (int i = 0; i < MsptHistogram.BUCKETS; i++) {
+            if (MsptHistogram.lowerBoundMs(i) >= thresholdMs) {
+                total += merged[i];
+            }
+        }
+        return total;
     }
 
     /**

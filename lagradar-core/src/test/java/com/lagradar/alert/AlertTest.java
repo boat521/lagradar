@@ -60,7 +60,7 @@ class AlertTest {
     @Test
     void alertExplainsTheSituationRatherThanAnnouncingIt() {
         String out = new AlertComposer(CONFIG)
-                .compose(incident(Severity.SEVERE, 78.4, 14.2, 0L), List.of(growingFarm()),
+                .compose(incident(Severity.LAGGING, 78.4, 14.2, 0L), List.of(growingFarm()),
                         AlertKind.OPENED, 130_000L)
                 .plainSummary();
 
@@ -78,7 +78,7 @@ class AlertTest {
         // Pointing an admin at coordinates Lag Radar cannot justify would waste
         // their evening and damage trust in every future alert.
         String out = new AlertComposer(CONFIG)
-                .compose(incident(Severity.SEVERE, 78.4, 14.2, 0L), List.of(unknown()),
+                .compose(incident(Severity.LAGGING, 78.4, 14.2, 0L), List.of(unknown()),
                         AlertKind.OPENED, 130_000L)
                 .plainSummary();
 
@@ -90,7 +90,7 @@ class AlertTest {
     @Test
     void resolutionReportsDurationAndPeak() {
         String out = new AlertComposer(CONFIG)
-                .compose(incident(Severity.SEVERE, 78.4, 14.2, 0L), List.of(),
+                .compose(incident(Severity.LAGGING, 78.4, 14.2, 0L), List.of(),
                         AlertKind.RESOLVED, 300_000L)
                 .plainSummary()
                 .toLowerCase(Locale.ROOT);
@@ -103,7 +103,7 @@ class AlertTest {
     @Test
     void alertFitsInAChatWindow() {
         String out = new AlertComposer(CONFIG)
-                .compose(incident(Severity.SEVERE, 78.4, 14.2, 0L),
+                .compose(incident(Severity.LAGGING, 78.4, 14.2, 0L),
                         List.of(growingFarm(), growingFarm()), AlertKind.OPENED, 130_000L)
                 .plainSummary();
         assertTrue(out.split("\n").length <= 8, "alert is " + out.split("\n").length + " lines");
@@ -116,9 +116,9 @@ class AlertTest {
         FakeClock clock = new FakeClock();
         AlertGate gate = new AlertGate(CONFIG, clock.millisSupplier());
 
-        assertTrue(gate.allow(alert(Severity.WARN, AlertKind.OPENED)));
+        assertTrue(gate.allow(alert(Severity.SLOW, AlertKind.OPENED)));
         clock.advanceSeconds(30);
-        assertFalse(gate.allow(alert(Severity.WARN, AlertKind.OPENED)),
+        assertFalse(gate.allow(alert(Severity.SLOW, AlertKind.OPENED)),
                 "repeating the same message is how admins learn to ignore alerts");
     }
 
@@ -127,9 +127,9 @@ class AlertTest {
         FakeClock clock = new FakeClock();
         AlertGate gate = new AlertGate(CONFIG, clock.millisSupplier());
 
-        gate.allow(alert(Severity.WARN, AlertKind.OPENED));
+        gate.allow(alert(Severity.SLOW, AlertKind.OPENED));
         clock.advanceSeconds(5);
-        assertTrue(gate.allow(alert(Severity.CRITICAL, AlertKind.ESCALATED)),
+        assertTrue(gate.allow(alert(Severity.LAGGING, AlertKind.ESCALATED)),
                 "getting worse is news even during a cooldown");
     }
 
@@ -138,11 +138,11 @@ class AlertTest {
         FakeClock clock = new FakeClock();
         AlertGate gate = new AlertGate(CONFIG, clock.millisSupplier());
 
-        gate.allow(alert(Severity.WARN, AlertKind.OPENED));
+        gate.allow(alert(Severity.SLOW, AlertKind.OPENED));
         clock.advanceSeconds(5);
-        assertTrue(gate.allow(alert(Severity.SEVERE, AlertKind.ESCALATED)));
+        assertTrue(gate.allow(alert(Severity.LAGGING, AlertKind.ESCALATED)));
         clock.advanceSeconds(5);
-        assertFalse(gate.allow(alert(Severity.SEVERE, AlertKind.ESCALATED)));
+        assertFalse(gate.allow(alert(Severity.LAGGING, AlertKind.ESCALATED)));
     }
 
     @Test
@@ -150,7 +150,7 @@ class AlertTest {
         FakeClock clock = new FakeClock();
         AlertGate gate = new AlertGate(CONFIG, clock.millisSupplier());
 
-        gate.allow(alert(Severity.SEVERE, AlertKind.OPENED));
+        gate.allow(alert(Severity.LAGGING, AlertKind.OPENED));
         clock.advanceSeconds(1);
         assertTrue(gate.allow(alert(Severity.OK, AlertKind.RESOLVED)),
                 "being told it started but never that it ended is worse than silence");
@@ -163,7 +163,7 @@ class AlertTest {
 
         int allowed = 0;
         for (int i = 0; i < 30; i++) {
-            if (gate.allow(alert(Severity.WARN, AlertKind.OPENED))) {
+            if (gate.allow(alert(Severity.SLOW, AlertKind.OPENED))) {
                 allowed++;
             }
             clock.advanceSeconds(310);
@@ -178,11 +178,11 @@ class AlertTest {
         AlertGate gate = new AlertGate(CONFIG, clock.millisSupplier());
 
         for (int i = 0; i < 10; i++) {
-            gate.allow(alert(Severity.WARN, AlertKind.OPENED));
+            gate.allow(alert(Severity.SLOW, AlertKind.OPENED));
             clock.advanceSeconds(310);
         }
         clock.advanceSeconds(3700);
-        assertTrue(gate.allow(alert(Severity.WARN, AlertKind.OPENED)));
+        assertTrue(gate.allow(alert(Severity.SLOW, AlertKind.OPENED)));
     }
 
     @Test
@@ -193,6 +193,6 @@ class AlertTest {
                 CONFIG.reports(), CONFIG.logging());
 
         AlertGate gate = new AlertGate(off, new FakeClock().millisSupplier());
-        assertFalse(gate.allow(alert(Severity.CRITICAL, AlertKind.OPENED)));
+        assertFalse(gate.allow(alert(Severity.LAGGING, AlertKind.OPENED)));
     }
 }

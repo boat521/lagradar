@@ -35,7 +35,7 @@ class ReportTest {
 
     private static WindowStats stats(double mspt) {
         return new WindowStats(60, 1200, mspt, mspt, mspt * 1.3, mspt * 1.8, mspt * 2.5,
-                WindowStats.tpsFromMspt(mspt));
+                WindowStats.tpsFromMspt(mspt), 0);
     }
 
     private static Report sampleReport(List<Contributor> contributors) {
@@ -53,18 +53,18 @@ class ReportTest {
                 new PlatformInfo("Paper", "26.2.build.87", "26.2", "25.0.4", "Linux", "amd64", 8,
                         7_200_000L, List.of("-Xmx8G", "-XX:+UseG1GC"),
                         List.of("LagRadar 1.0.0", "WorldEdit 7.3.0")),
-                Severity.SEVERE,
+                Severity.LAGGING,
                 stats(78.4), stats(52.0), stats(31.0),
                 new HealthSample(0L, 24, 7_400_000_000L, 8_000_000_000L, 1200, 340_000,
                         5400, 3, 18_400, 4_200),
                 0.22,
                 new CensusResult(worlds, 5400, 0L, 12.0),
                 contributors,
-                List.of(Finding.of(FindingType.SUSTAINED_HIGH_MSPT, Severity.SEVERE, 0L)
+                List.of(Finding.of(FindingType.SUSTAINED_HIGH_MSPT, Severity.LAGGING, 0L)
                         .headline("Tick time has averaged 78.4ms over the last minute")
                         .fact("Mean MSPT", 78.4, "ms")
                         .build()),
-                List.of(new Incident(7, 0L, 130_000L, Severity.SEVERE, 78.4, 130.0, 96.0, 14.2, 15.5,
+                List.of(new Incident(7, 0L, 130_000L, Severity.LAGGING, 78.4, 130.0, 96.0, 14.2, 15.5,
                         List.of("Sustained high tick time"), Map.of("Players", "24"), List.of())),
                 Map.of("Players", "24"),
                 0.042,
@@ -202,7 +202,7 @@ class ReportTest {
         Map<String, Object> parsed = Json.parseObject(json);
 
         assertEquals("LR-20260729-1200", parsed.get("reportId"));
-        assertEquals("SEVERE", parsed.get("severity"));
+        assertEquals("LAGGING", parsed.get("severity"));
     }
 
     @Test
@@ -219,8 +219,8 @@ class ReportTest {
     @Test
     void jsonAndMarkdownAgreeOnSeverity() {
         Report report = sampleReport(List.of(growingFarm()));
-        assertTrue(new MarkdownReportWriter(new Redactor(true)).write(report).contains("Severe"));
-        assertTrue(new JsonReportWriter(new Redactor(true)).write(report).contains("SEVERE"));
+        assertTrue(new MarkdownReportWriter(new Redactor(true)).write(report).contains("Lagging"));
+        assertTrue(new JsonReportWriter(new Redactor(true)).write(report).contains("LAGGING"));
     }
 
     @Test

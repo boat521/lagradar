@@ -206,9 +206,10 @@ public final class DiagnosticsEngine {
         sampleHealth(now);
         observeBaseline();
 
-        List<Finding> findings = detectors.evaluateAll(new DetectorContext(
-                stats, health, baseline, config, now, incidents.startTimes()));
-        Severity severity = detectors.overallSeverity(findings);
+        DetectorContext context = new DetectorContext(stats, health, baseline, config, now,
+                now - startedAtMillis, incidents.startTimes());
+        List<Finding> findings = detectors.evaluateAll(context);
+        Severity severity = detectors.overallSeverity(findings, context);
 
         long onsetMillis = incidents.current().map(Incident::startedAtMillis).orElse(0L);
         List<Hotspot> hotspots = computeHotspots(onsetMillis);
@@ -318,6 +319,9 @@ public final class DiagnosticsEngine {
     /** Growth factor at which an area is considered to have materially grown. */
     private static final double MATERIAL_GROWTH = 1.5;
 
+    /** Weighted cost above which an area that was previously absent counts as appeared. */
+    private static final double APPEARED_THRESHOLD = 150.0;
+
     /**
      * Whether this area grew materially in the run-up to the slowdown.
      *
@@ -337,11 +341,17 @@ public final class DiagnosticsEngine {
         }
 
         double before = area.sumOverMembers(member -> top.weightedAtOrBefore(member, runUpStart));
-        double atOnset = area.sumOverMembers(member -> top.weightedAtOrBefore(member, onsetMillis));
-        if (before <= 0.0 || atOnset <= 0.0) {
-            return false;
+        double now = scorer.weightedCost(area.counts());
+
+        // Absent before the run-up and substantial now means it appeared during it, which
+        // is the growth signal rather than an absence of one. History covering that time
+        // exists (checked above), so this is not a retention artefact.
+        if (before <= 0.0) {
+            return now >= APPEARED_THRESHOLD;
         }
-        return HotspotScorer.growthFactor(atOnset, before) >= MATERIAL_GROWTH;
+
+        double atOnset = area.sumOverMembers(member -> top.weightedAtOrBefore(member, onsetMillis));
+        return HotspotScorer.growthFactor(Math.max(atOnset, now), before) >= MATERIAL_GROWTH;
     }
 
     /** The area's weighted cost before the run-up, for the reason text. */
@@ -365,7 +375,8 @@ public final class DiagnosticsEngine {
     private void updateIncidents(
             List<Finding> findings, Severity severity, List<Contributor> contributors, long now) {
         Optional<Incident> closed = incidents.onEvaluation(
-                findings, severity, stats.window(60), () -> contributors, () -> conditions(now));
+                findings, severity, stats.window(60), stats.window(3),
+                () -> contributors, () -> conditions(now));
 
         closed.ifPresent(incident -> {
             if (config.logging().logIncidents()) {
@@ -435,7 +446,7 @@ public final class DiagnosticsEngine {
                 health.latest(),
                 health.gcTimeFraction(60),
                 health.chunkChurnPerSecond(60),
-                baseline.isEstablished(),
+                baseline.isMeaningful(),
                 baseline.normalMspt(),
                 census.latest(),
                 hotspots,

@@ -37,6 +37,11 @@ public record Finding(
         facts = Map.copyOf(facts);
     }
 
+    /** Same finding at a different severity, used to cap claims at measured impact. */
+    public Finding withSeverity(Severity newSeverity) {
+        return new Finding(type, newSeverity, startedAtMillis, headline, facts);
+    }
+
     public static Builder of(FindingType type, Severity severity, long startedAtMillis) {
         return new Builder(type, severity, startedAtMillis);
     }

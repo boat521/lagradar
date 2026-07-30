@@ -117,6 +117,12 @@ public final class ReasonBuilder {
     private void addGrowthEvidence(
             List<Reason> reasons, Hotspot hotspot, double previousWeighted, boolean grewNearOnset) {
         if (previousWeighted <= 0.0) {
+            // Nothing was here before. Only meaningful as evidence when that absence was
+            // measured across the run-up rather than merely unrecorded.
+            if (grewNearOnset) {
+                reasons.add(Reason.correlated(
+                        "This area appeared shortly before performance degraded"));
+            }
             return;
         }
         double weighted = scorer.weightedCost(hotspot.counts());

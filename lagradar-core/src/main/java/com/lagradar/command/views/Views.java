@@ -29,6 +29,14 @@ final class Views {
         throw new AssertionError("No instances.");
     }
 
+    /** Plain product banner, used where a section name would only add noise. */
+    static LrText banner() {
+        return LrText.concat(
+                LrText.of(Glyphs.rule().repeat(2) + " ", LrColor.DARK_GRAY),
+                LrText.of(LagRadar.NAME, LrColor.AQUA).bold(),
+                LrText.of(" " + Glyphs.rule().repeat(24), LrColor.DARK_GRAY));
+    }
+
     /** Consistent header, so an admin always knows which screen they are on. */
     static LrText title(String section) {
         return LrText.concat(

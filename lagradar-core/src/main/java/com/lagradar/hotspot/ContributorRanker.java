@@ -85,9 +85,23 @@ public final class ContributorRanker {
 
     // -------------------------------------------------------------------- spatial
 
+    /**
+     * Minimum weighted cost before an area is worth naming at all.
+     *
+     * <p>Density alone is not enough. On a live server "61 other blocks across 11 chunks"
+     * was ranked as a suspect, purely because the server-wide median chunk was almost
+     * empty. Signs and banners are free to tick; a comparison that promotes them is
+     * measuring the wrong thing.
+     */
+    private static final double MIN_ABSOLUTE_COST = 150.0;
+
     private void addSpatial(List<Contributor> candidates, RankingInputs inputs) {
+        HotspotScorer scorer = new HotspotScorer(config);
         for (Hotspot hotspot : inputs.hotspots()) {
             if (hotspot.score() < config.hotspots().minScore()) {
+                continue;
+            }
+            if (scorer.weightedCost(hotspot.counts()) < MIN_ABSOLUTE_COST) {
                 continue;
             }
             candidates.add(Contributor.spatial(hotspot, spatialConfidence(hotspot, inputs)));

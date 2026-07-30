@@ -71,7 +71,7 @@ class CausalLanguageTest {
     }
 
     private static Incident incident() {
-        return new Incident(7, 0L, 0L, Severity.SEVERE, 78.4, 130.0, 96.0, 14.2, 15.5,
+        return new Incident(7, 0L, 0L, Severity.LAGGING, 78.4, 130.0, 96.0, 14.2, 15.5,
                 List.of("Sustained high tick time"), Map.of("Players", "24"), List.of());
     }
 

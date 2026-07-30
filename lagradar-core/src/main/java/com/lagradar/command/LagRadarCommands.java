@@ -82,7 +82,10 @@ public final class LagRadarCommands<S> {
                 .then(literal("status", Permissions.USE,
                         context -> send(context, StatusView.render(engine.state(), now()))))
                 .then(perf())
-                .then(hotspots())
+                .then(hotspots("hotspots"))
+                .then(hotspots("where"))
+                .then(literal("why", Permissions.HOTSPOTS,
+                        context -> send(context, HotspotsView.renderWhy(engine.state()))))
                 .then(entities())
                 .then(literal("worlds", Permissions.USE,
                         context -> send(context, WorldsView.renderWorlds(engine.state()))))
@@ -115,8 +118,8 @@ public final class LagRadarCommands<S> {
         return node;
     }
 
-    private LiteralArgumentBuilder<S> hotspots() {
-        return LiteralArgumentBuilder.<S>literal("hotspots")
+    private LiteralArgumentBuilder<S> hotspots(String name) {
+        return LiteralArgumentBuilder.<S>literal(name)
                 .requires(source -> can(source, Permissions.HOTSPOTS))
                 .executes(context -> send(context, HotspotsView.render(
                         engine.state(), null, engine.config().hotspots().limit())))

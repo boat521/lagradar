@@ -12,6 +12,9 @@ final class Fixtures {
 
     static final long MS = 1_000_000L;
 
+    /** Past the startup warm-up, so detectors are not suppressed as world generation. */
+    static final long SETTLED_UPTIME = 600_000L;
+
     private Fixtures() {
     }
 
@@ -95,7 +98,8 @@ final class Fixtures {
     }
 
     static DetectorContext context(StatsStore stats, HealthRing health, Baseline baseline, long nowMillis) {
-        return new DetectorContext(stats, health, baseline, defaults(), nowMillis, List.of());
+        return new DetectorContext(stats, health, baseline, defaults(), nowMillis,
+                SETTLED_UPTIME, List.of());
     }
 
     static DetectorContext context(StatsStore stats, long nowMillis) {

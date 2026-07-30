@@ -26,14 +26,14 @@ class IncidentTest {
     private static final LagRadarConfig CONFIG = LagRadarConfig.defaults();
 
     private static List<Finding> warn(long startedAt) {
-        return List.of(Finding.of(FindingType.SUSTAINED_HIGH_MSPT, Severity.WARN, startedAt)
+        return List.of(Finding.of(FindingType.SUSTAINED_HIGH_MSPT, Severity.SLOW, startedAt)
                 .headline("Tick time has averaged 78.4ms over the last minute")
                 .build());
     }
 
     private static WindowStats stats(double mspt) {
         return new WindowStats(60, 1200, mspt, mspt, mspt * 1.2, mspt * 1.5, mspt * 2.0,
-                WindowStats.tpsFromMspt(mspt));
+                WindowStats.tpsFromMspt(mspt), 0);
     }
 
     private static IncidentTracker tracker(FakeClock clock, Path dir) {
@@ -42,7 +42,7 @@ class IncidentTest {
     }
 
     private static void feed(IncidentTracker tracker, List<Finding> findings, Severity severity, double mspt) {
-        tracker.onEvaluation(findings, severity, stats(mspt), List::of,
+        tracker.onEvaluation(findings, severity, stats(mspt), stats(mspt), List::of,
                 () -> Map.of("Players", "12", "Loaded chunks", "5,400"));
     }
 
@@ -53,7 +53,7 @@ class IncidentTest {
         FakeClock clock = new FakeClock();
         IncidentTracker tracker = tracker(clock, dir);
 
-        feed(tracker, warn(0L), Severity.WARN, 78.0);
+        feed(tracker, warn(0L), Severity.SLOW, 78.0);
         assertTrue(tracker.current().isPresent());
 
         clock.advanceSeconds(120);
@@ -86,11 +86,11 @@ class IncidentTest {
         FakeClock clock = new FakeClock();
         IncidentTracker tracker = tracker(clock, dir);
 
-        feed(tracker, warn(0L), Severity.WARN, 78.0);
+        feed(tracker, warn(0L), Severity.SLOW, 78.0);
         clock.advanceSeconds(20);
         feed(tracker, List.of(), Severity.OK, 20.0);
         clock.advanceSeconds(10);
-        feed(tracker, warn(0L), Severity.WARN, 78.0);
+        feed(tracker, warn(0L), Severity.SLOW, 78.0);
         clock.advanceSeconds(200);
         feed(tracker, List.of(), Severity.OK, 20.0);
         clock.advanceSeconds(61);
@@ -104,17 +104,17 @@ class IncidentTest {
         FakeClock clock = new FakeClock();
         IncidentTracker tracker = tracker(clock, dir);
 
-        feed(tracker, warn(0L), Severity.WARN, 78.0);
+        feed(tracker, warn(0L), Severity.SLOW, 78.0);
         clock.advanceSeconds(30);
-        feed(tracker, warn(0L), Severity.CRITICAL, 300.0);
+        feed(tracker, warn(0L), Severity.LAGGING, 300.0);
         clock.advanceSeconds(30);
-        feed(tracker, warn(0L), Severity.WARN, 78.0);
+        feed(tracker, warn(0L), Severity.SLOW, 78.0);
         clock.advanceSeconds(200);
         feed(tracker, List.of(), Severity.OK, 20.0);
         clock.advanceSeconds(61);
         feed(tracker, List.of(), Severity.OK, 20.0);
 
-        assertEquals(Severity.CRITICAL, tracker.recent(1).get(0).peakSeverity(),
+        assertEquals(Severity.LAGGING, tracker.recent(1).get(0).peakSeverity(),
                 "how bad it got is the interesting part, not how it ended");
     }
 
@@ -123,7 +123,7 @@ class IncidentTest {
         FakeClock clock = new FakeClock(100_000L);
         IncidentTracker tracker = tracker(clock, dir);
 
-        feed(tracker, warn(85_000L), Severity.WARN, 78.0);
+        feed(tracker, warn(85_000L), Severity.SLOW, 78.0);
 
         assertEquals(85_000L, tracker.current().orElseThrow().startedAtMillis(),
                 "the incident began when the server degraded, not when we evaluated");
@@ -133,7 +133,7 @@ class IncidentTest {
     void conditionsAtOnsetAreCaptured(@TempDir Path dir) {
         FakeClock clock = new FakeClock();
         IncidentTracker tracker = tracker(clock, dir);
-        feed(tracker, warn(0L), Severity.WARN, 78.0);
+        feed(tracker, warn(0L), Severity.SLOW, 78.0);
 
         assertEquals("12", tracker.current().orElseThrow().conditionsAtOnset().get("Players"));
     }
@@ -143,9 +143,9 @@ class IncidentTest {
         FakeClock clock = new FakeClock();
         IncidentTracker tracker = tracker(clock, dir);
 
-        feed(tracker, warn(0L), Severity.WARN, 60.0);
+        feed(tracker, warn(0L), Severity.SLOW, 60.0);
         clock.advanceSeconds(10);
-        feed(tracker, warn(0L), Severity.SEVERE, 200.0);
+        feed(tracker, warn(0L), Severity.LAGGING, 200.0);
 
         assertTrue(tracker.current().orElseThrow().msptPeak() >= 400.0,
                 "stats() reports max as 2x mean in this fixture");
@@ -157,7 +157,7 @@ class IncidentTest {
         IncidentTracker tracker = tracker(clock, dir);
 
         for (int i = 0; i < 3; i++) {
-            feed(tracker, warn(clock.millis()), Severity.WARN, 78.0);
+            feed(tracker, warn(clock.millis()), Severity.SLOW, 78.0);
             clock.advanceSeconds(30);
             feed(tracker, List.of(), Severity.OK, 20.0);
             clock.advanceSeconds(61);
@@ -175,7 +175,7 @@ class IncidentTest {
     void survivesARestart(@TempDir Path dir) {
         FakeClock clock = new FakeClock();
         IncidentTracker first = tracker(clock, dir);
-        feed(first, warn(0L), Severity.WARN, 78.0);
+        feed(first, warn(0L), Severity.SLOW, 78.0);
         clock.advanceSeconds(120);
         feed(first, List.of(), Severity.OK, 20.0);
         clock.advanceSeconds(61);
@@ -189,7 +189,7 @@ class IncidentTest {
     void newIdsDoNotCollideWithLoadedHistory(@TempDir Path dir) {
         FakeClock clock = new FakeClock();
         IncidentTracker first = tracker(clock, dir);
-        feed(first, warn(0L), Severity.WARN, 78.0);
+        feed(first, warn(0L), Severity.SLOW, 78.0);
         clock.advanceSeconds(200);
         feed(first, List.of(), Severity.OK, 20.0);
         clock.advanceSeconds(61);
@@ -198,7 +198,7 @@ class IncidentTest {
 
         IncidentTracker second = tracker(clock, dir);
         clock.advanceSeconds(600);
-        feed(second, warn(clock.millis()), Severity.WARN, 78.0);
+        feed(second, warn(clock.millis()), Severity.SLOW, 78.0);
 
         assertTrue(second.current().orElseThrow().id() > firstId,
                 "reusing an id after restart would silently overwrite history");
@@ -210,7 +210,7 @@ class IncidentTest {
         IncidentStore store = new IncidentStore(dir.resolve("incidents.json"));
         IncidentTracker tracker = new IncidentTracker(CONFIG, store, clock.millisSupplier());
 
-        tracker.onEvaluation(warn(0L), Severity.WARN, stats(78.0),
+        tracker.onEvaluation(warn(0L), Severity.SLOW, stats(78.0), stats(78.0),
                 () -> List.of(Contributor.of(ContributorType.MEMORY_PRESSURE, "Memory pressure", 0.87,
                         List.of(Reason.observed("Heap is 94% full")))),
                 Map::of);
@@ -232,7 +232,7 @@ class IncidentTest {
         IncidentTracker tracker = tracker(clock, dir);
 
         for (int i = 0; i < 70; i++) {
-            feed(tracker, warn(clock.millis()), Severity.WARN, 78.0);
+            feed(tracker, warn(clock.millis()), Severity.SLOW, 78.0);
             clock.advanceSeconds(30);
             feed(tracker, List.of(), Severity.OK, 20.0);
             clock.advanceSeconds(61);
@@ -278,7 +278,7 @@ class IncidentTest {
     void durationIsMeasuredFromOnset(@TempDir Path dir) {
         FakeClock clock = new FakeClock();
         IncidentTracker tracker = tracker(clock, dir);
-        feed(tracker, warn(0L), Severity.WARN, 78.0);
+        feed(tracker, warn(0L), Severity.SLOW, 78.0);
         clock.advanceSeconds(130);
 
         assertEquals(130L, tracker.current().orElseThrow().duration(clock.millis()).toSeconds());

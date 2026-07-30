@@ -30,7 +30,8 @@ public record WindowStats(
         double p95,
         double p99,
         double maxMspt,
-        double tps) {
+        double tps,
+        int badlyOverrunTicks) {
 
     /** Minecraft's target tick rate. */
     public static final double TARGET_TPS = 20.0;
@@ -38,9 +39,12 @@ public record WindowStats(
     /** A tick has 50 ms of budget; exceeding it is what actually costs TPS. */
     public static final double TICK_BUDGET_MS = 50.0;
 
+    /** Ticks at or beyond this are unambiguously a stutter a player would notice. */
+    public static final double BADLY_OVERRUN_MS = 100.0;
+
     /** An empty window reads as healthy: absence of evidence is not evidence of lag. */
     public static WindowStats empty() {
-        return new WindowStats(0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, TARGET_TPS);
+        return new WindowStats(0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, TARGET_TPS, 0);
     }
 
     /**

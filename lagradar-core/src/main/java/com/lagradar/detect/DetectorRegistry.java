@@ -49,23 +49,58 @@ public final class DetectorRegistry {
                 new RecurringDetector(config));
     }
 
+    /**
+     * How long after startup to stay quiet.
+     *
+     * <p>World generation produces a burst of very long ticks — a fresh world was
+     * observed peaking at 1554 ms — and reporting that as a server problem is both
+     * wrong and the first thing a new user would see. Nothing is alerted on until the
+     * server has settled.
+     */
+    private static final long WARMUP_MILLIS = 90_000L;
+
     public List<Finding> evaluateAll(DetectorContext context) {
         List<Finding> findings = new ArrayList<>(2);
         for (Detector detector : detectors) {
             detector.evaluate(context).ifPresent(findings::add);
         }
+
+        // Nothing may claim more than the measurements support. A detector can be
+        // certain something is unusual, but if the server is delivering full tick rate
+        // inside budget then it is not lagging, and saying so would be false.
+        Severity ceiling = Severity.fromImpact(context.stats().window(60));
+        findings.replaceAll(finding -> finding.severity().atLeast(Severity.SLOW)
+                ? finding.withSeverity(finding.severity().cappedBy(ceiling))
+                : finding);
+
         // Worst first, so every consumer can take element zero as the headline.
         findings.sort((a, b) -> b.severity().compareTo(a.severity()));
         return List.copyOf(findings);
     }
 
-    /** The server's overall severity is the worst thing currently true about it. */
-    public Severity overallSeverity(List<Finding> findings) {
+    /**
+     * The server's overall state.
+     *
+     * <p>Taken from measured impact, not from whichever detector is most excited. A
+     * detector's job is to explain <em>why</em> something is happening; whether the
+     * server is actually struggling is a question about TPS and tick time.
+     */
+    public Severity overallSeverity(List<Finding> findings, DetectorContext context) {
+        if (context.uptimeMillis() < WARMUP_MILLIS) {
+            return Severity.OK;
+        }
+
+        Severity impact = Severity.fromImpact(context.stats().window(60));
+        if (impact == Severity.OK) {
+            // Still surface informational findings, without claiming a problem.
+            return findings.isEmpty() ? Severity.OK : Severity.NOTICE;
+        }
+
         Severity worst = Severity.OK;
         for (Finding finding : findings) {
             worst = Severity.max(worst, finding.severity());
         }
-        return worst;
+        return Severity.max(worst, impact).cappedBy(impact);
     }
 
     /** Clears all gate state, e.g. after a configuration reload. */

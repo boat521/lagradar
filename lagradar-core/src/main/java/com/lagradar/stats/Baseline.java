@@ -86,6 +86,29 @@ public final class Baseline {
     }
 
     /**
+     * Floor applied when the baseline is used as a threshold reference.
+     *
+     * <p>An empty server idles near zero. A live server learned a normal of 0.7 ms, which
+     * made an entirely healthy 12 ms read as seventeen times worse than usual and produced
+     * warnings on a server delivering full tick rate. Below this floor the baseline
+     * describes an idle machine rather than a working one, and multiplying it is meaningless.
+     */
+    private static final double USABLE_FLOOR_MSPT = 12.0;
+
+    /**
+     * The baseline as a threshold reference, floored so a near-idle server cannot make
+     * ordinary load look like a regression.
+     */
+    public double referenceMspt() {
+        return Math.max(normal, USABLE_FLOOR_MSPT);
+    }
+
+    /** Whether the learned normal is high enough to be worth showing to a person. */
+    public boolean isMeaningful() {
+        return isEstablished() && normal >= 3.0;
+    }
+
+    /**
      * How many times its normal the server is currently running at.
      *
      * <p>Returns 1.0 (neutral) until the baseline is established, so detectors fall

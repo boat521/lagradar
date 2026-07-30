@@ -18,37 +18,41 @@ An alert arrives when something is genuinely wrong. Not "server lag detected" �
 explanation:
 
 ```
-[Lag Radar] SEVERE - performance degraded 2m 10s ago
-  MSPT 78.4ms  |  TPS 14.2  |  peak 130ms
-  Most suspicious: Area near -408, 1176 in world
-    -> This area grew 4.7x shortly before performance degraded  [correlated]
-  Investigate: /lagradar hotspots
+[Lag Radar] LAGGING - performance worsened 30s ago
+  MSPT 70ms  |  TPS 14.4  |  peak 389ms
+  Most suspicious: 2,940 items at x24 z-8
+    -> This area appeared shortly before performance degraded  [correlated]
+  Investigate: /lr where
 ```
 
 You follow it up:
 
 ```
--- Lag Radar | Hotspots --------------------
-  1. Area near 24, -8 in world  (moderate evidence)
-    -> 3,000 items, 450 villagers, 39 containers, 58 other blocks across 30 chunks  [observed]
-    -> Far more loaded than a typical chunk on this server  [observed]
-    -> Villagers are among the most expensive entities to tick, because of brain and
-       workstation processing  [known pattern]
-    -> Large numbers of dropped items are a common source of tick cost, especially when
-       they cannot stack together  [known pattern]
+-- Lag Radar | Where -----------------------
+
+  1. 2,940 items at x24 z-8
+     appeared just before the slowdown
+
+  /lr why   why these, and how sure
 ```
 
 And check the health of the server at a glance:
 
 ```
--- Lag Radar | Status ----------------------
-  Warning - performance is degraded for 58s
-  TPS 20.0   MSPT 35.7ms   p95 46.6ms
-  Last minute  ▁▁▂▂▃▃▄▄▅▅▆▆▇▇██▇▆▅▄▃▂▁▁▂▃▄▅▆
-  Memory ████······ 35%   GC 0%   Players 12
-  Entities 3,484   Block entities 129   Chunks 121
-  Most suspicious  Area near 24, -8 in world
-  Lag Radar 1.0.0 | own cost 0.033ms/tick | uptime 2m 23s
+-- Lag Radar ------------------------
+
+  Server is LAGGING   started 2m 46s ago
+
+  Tick time  70ms
+  TPS        14.4
+
+  Likely cause
+    2,940 items at x24 z-8
+    It appeared just before things slowed down.
+
+  /lr where  the exact spot
+  /lr why    how sure, and why
+  Lag Radar 1.0.0 costs 0.05ms per tick
 ```
 
 *(All output above is real, captured from a Paper 26.2 test server.)*
@@ -88,6 +92,10 @@ Some consequences of taking that seriously:
 **Performance monitoring** — TPS, MSPT, p95/p99 percentiles, tick spikes, memory, GC
 time, loaded chunks, entities, block entities, per-dimension load. Current values plus
 15 minutes of history rendered as inline sparklines.
+
+**Three states, not five** — Healthy, Slow, Lagging, tied to whether TPS is actually
+dropping and ticks are actually over budget. It cannot report Lagging on a server
+delivering 20 TPS.
 
 **Lag detection** — sustained high tick time, TPS degradation, tick spikes, spike
 *storms* (a cluster of stutters while the average looks fine — something most tools
@@ -167,8 +175,10 @@ Full guide: [docs/INSTALLATION.md](docs/INSTALLATION.md)
 | Command | What it answers |
 |---|---|
 | `status` | Is my server all right? |
+| `where` | Which spot is causing it |
+| `why` | Full evidence, and how sure |
 | `perf [1m\|5m\|15m]` | How bad is the tick time, including percentiles |
-| `hotspots [world] [limit]` | Which areas are suspicious, and why |
+
 | `entities [world]` | What is loaded, by category and estimated cost |
 | `worlds` | Which dimension carries the load |
 | `incidents [id]` | Has this happened before, and what changed |

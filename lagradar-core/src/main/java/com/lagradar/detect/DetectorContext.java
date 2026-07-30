@@ -36,6 +36,7 @@ public record DetectorContext(
         Baseline baseline,
         LagRadarConfig config,
         long nowMillis,
+        long uptimeMillis,
         List<Long> incidentStartTimes) {
 
     public DetectorContext {
@@ -48,6 +49,7 @@ public record DetectorContext(
             Baseline baseline,
             LagRadarConfig config,
             long nowMillis) {
-        return new DetectorContext(stats, health, baseline, config, nowMillis, List.of());
+        return new DetectorContext(stats, health, baseline, config, nowMillis,
+                Long.MAX_VALUE, List.of());
     }
 }

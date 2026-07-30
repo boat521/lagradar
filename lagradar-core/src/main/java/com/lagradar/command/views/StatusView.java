@@ -16,26 +16,31 @@
 package com.lagradar.command.views;
 
 import com.lagradar.LagRadar;
+import com.lagradar.census.EntityCategory;
+import com.lagradar.config.LagRadarConfig;
 import com.lagradar.engine.EngineState;
 import com.lagradar.hotspot.Contributor;
 import com.lagradar.hotspot.ContributorType;
-import com.lagradar.stats.HealthSample;
-import com.lagradar.text.Glyphs;
+import com.lagradar.hotspot.EvidenceGrade;
+import com.lagradar.hotspot.Hotspot;
 import com.lagradar.text.LrColor;
 import com.lagradar.text.LrText;
 import com.lagradar.text.Palette;
 import com.lagradar.text.Texts;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * The one-screen answer to "is my server all right".
+ * The whole answer, in as few lines as will carry it.
  *
- * <p>Deliberately short. An admin runs this while something is going wrong and needs
- * a verdict in one glance, not a wall of numbers to interpret. The verdict line comes
- * first and says what it means in words; the numbers back it up underneath.
+ * <p>An earlier version packed in percentiles, a sparkline, memory, GC, entity totals,
+ * chunk counts, uptime and self-cost. Every number was accurate and the result was
+ * unreadable; a real user's reaction to it was "how do I understand this".
+ *
+ * <p>This screen answers three questions only: is anything wrong, how bad, and what
+ * should I look at. Everything else moved to {@code /lr why} and {@code /lr perf}, where
+ * whoever wants it can go and find it. Nothing here wraps.
  */
 public final class StatusView {
 
@@ -43,131 +48,141 @@ public final class StatusView {
         throw new AssertionError("No instances.");
     }
 
-    /**
-     * @param nowMillis current time, passed in rather than read from the system
-     *                  clock: core takes its time injected so every view is
-     *                  deterministic under test
-     */
     public static LrText render(EngineState state, long nowMillis) {
-        List<LrText> lines = new ArrayList<>(10);
+        List<LrText> lines = new ArrayList<>(12);
 
-        lines.add(Views.title("Status"));
-        lines.add(verdict(state, nowMillis));
-        lines.add(performanceLine(state));
-        lines.add(sparklineLine(state));
-        memoryLine(state).ifPresent(lines::add);
-        worldLine(state).ifPresent(lines::add);
-        topSuspect(state).ifPresent(lines::add);
-        lines.add(footer(state));
+        lines.add(Views.banner());
+        lines.add(LrText.empty());
+        lines.add(headline(state, nowMillis));
+        lines.add(LrText.empty());
+        lines.add(tickLine(state));
+        lines.add(tpsLine(state));
 
+        if (state.isDegraded()) {
+            addCause(lines, state);
+        }
+
+        lines.add(LrText.empty());
+        addFooter(lines, state);
         return LrText.lines(lines);
     }
 
-    /** The headline: a plain-English verdict rather than a number to decode. */
-    private static LrText verdict(EngineState state, long nowMillis) {
-        LrColor color = Palette.forSeverity(state.severity());
-
-        if (state.isHealthy()) {
+    /** One line, in words, saying whether anything is wrong. */
+    private static LrText headline(EngineState state, long nowMillis) {
+        if (!state.isDegraded()) {
             return LrText.concat(
-                    LrText.of("  Healthy", color).bold(),
-                    LrText.of(" " + Glyphs.dash() + " nothing needs attention", LrColor.GRAY));
+                    LrText.of("  Server is ", LrColor.GRAY),
+                    LrText.of("HEALTHY", LrColor.GREEN).bold());
         }
-
-        String detail = state.currentIncident()
-                .map(incident -> " for " + Texts.durationText(incident.duration(nowMillis)))
+        String since = state.currentIncident()
+                .map(incident -> "   started " + Texts.durationText(
+                        incident.duration(nowMillis)) + " ago")
                 .orElse("");
-
         return LrText.concat(
-                LrText.of("  " + state.severity().displayName(), color).bold(),
-                LrText.of(" " + Glyphs.dash() + " performance is degraded" + detail, LrColor.GRAY));
+                LrText.of("  Server is ", LrColor.GRAY),
+                LrText.of(state.severity().displayName().toUpperCase(Locale.ROOT),
+                        Palette.forSeverity(state.severity())).bold(),
+                LrText.of(since, LrColor.DARK_GRAY));
     }
 
-    private static LrText performanceLine(EngineState state) {
-        var window = state.window1m();
+    private static LrText tickLine(EngineState state) {
+        double mspt = state.window1m().meanMspt();
         LrText line = LrText.concat(
-                LrText.of("  TPS ", LrColor.GRAY),
-                LrText.of(Texts.decimalText(window.tps()), Palette.forTps(window.tps())),
-                LrText.of("   MSPT ", LrColor.GRAY),
-                LrText.of(Texts.decimalText(window.meanMspt()) + "ms", Palette.forMspt(window.meanMspt())),
-                LrText.of("   p95 ", LrColor.GRAY),
-                LrText.of(Texts.decimalText(window.p95()) + "ms", Palette.forMspt(window.p95())));
+                LrText.of("  Tick time  ", LrColor.GRAY),
+                LrText.of(String.format(Locale.ROOT, "%.0fms", mspt), Palette.forMspt(mspt)));
 
-        // Only mention the learned normal once it means something.
+        // Shown only when the learned normal is high enough to mean anything. An idle
+        // server learns a normal near zero, and printing "normal 0.7ms" next to a
+        // perfectly healthy 12ms made the tool look broken.
         if (state.baselineEstablished()) {
-            line = line.append(LrText.concat(
-                    LrText.of("   normal ", LrColor.DARK_GRAY),
-                    LrText.of(Texts.decimalText(state.baselineNormalMspt()) + "ms", LrColor.DARK_GRAY)));
+            line = line.append(LrText.of(String.format(Locale.ROOT,
+                    "   (normal %.0fms)", state.baselineNormalMspt()), LrColor.DARK_GRAY));
         }
         return line;
     }
 
-    private static LrText sparklineLine(EngineState state) {
-        double[] history = state.msptHistory();
-        if (history.length < 2) {
-            return LrText.of("  Collecting history" + Glyphs.ellipsis(), LrColor.DARK_GRAY);
-        }
+    private static LrText tpsLine(EngineState state) {
+        double tps = state.window1m().tps();
         return LrText.concat(
-                LrText.of("  Last minute  ", LrColor.GRAY),
-                Texts.sparkline(history, 35.0, 50.0));
-    }
-
-    private static java.util.Optional<LrText> memoryLine(EngineState state) {
-        HealthSample health = state.health();
-        if (health == null) {
-            return java.util.Optional.empty();
-        }
-        double fraction = health.heapFraction();
-        return java.util.Optional.of(LrText.concat(
-                LrText.of("  Memory ", LrColor.GRAY),
-                Texts.bar(fraction, 10, Palette.forHeapFraction(fraction)),
-                LrText.of(" " + Texts.percentText(fraction), Palette.forHeapFraction(fraction)),
-                LrText.of("   GC ", LrColor.GRAY),
-                LrText.of(Texts.percentText(state.gcTimeFraction()),
-                        state.gcTimeFraction() >= 0.15 ? LrColor.GOLD : LrColor.GREEN),
-                LrText.of("   Players ", LrColor.GRAY),
-                LrText.of(String.valueOf(health.players()), LrColor.WHITE)));
-    }
-
-    private static java.util.Optional<LrText> worldLine(EngineState state) {
-        if (!state.hasCensusData()) {
-            return java.util.Optional.of(LrText.of("  Counting entities" + Glyphs.ellipsis(), LrColor.DARK_GRAY));
-        }
-        var totals = state.census().totals();
-        HealthSample health = state.health();
-        return java.util.Optional.of(LrText.concat(
-                LrText.of("  Entities ", LrColor.GRAY),
-                LrText.of(Texts.numberText(totals.totalEntities()), LrColor.WHITE),
-                LrText.of("   Block entities ", LrColor.GRAY),
-                LrText.of(Texts.numberText(totals.totalBlockEntities()), LrColor.WHITE),
-                LrText.of("   Chunks ", LrColor.GRAY),
-                LrText.of(Texts.numberText(health == null ? 0 : health.loadedChunks()), LrColor.WHITE)));
-    }
-
-    /** Named only while something is actually wrong, and only with evidence. */
-    private static java.util.Optional<LrText> topSuspect(EngineState state) {
-        if (!state.isDegraded() || state.contributors().isEmpty()) {
-            return java.util.Optional.empty();
-        }
-        Contributor top = state.contributors().get(0);
-        if (top.type() == ContributorType.UNKNOWN) {
-            return java.util.Optional.of(
-                    LrText.of("  No clear contributor " + Glyphs.dash() + " see /lagradar hotspots", LrColor.GRAY));
-        }
-        return java.util.Optional.of(LrText.concat(
-                LrText.of("  Most suspicious  ", LrColor.GRAY),
-                LrText.of(top.title(), Palette.forConfidence(top.confidence()))
-                        .runOnClick("/lagradar hotspots")
-                        .hover(top.confidenceLabel() + ", click for detail")));
+                LrText.of("  TPS        ", LrColor.GRAY),
+                LrText.of(String.format(Locale.ROOT, "%.1f", tps), Palette.forTps(tps)));
     }
 
     /**
-     * Lag Radar's own cost, shown so admins can audit the low-overhead claim rather
-     * than take it on trust.
+     * The single most likely cause, in plain words.
+     *
+     * <p>One suspect, not five. A ranked list belongs on {@code /lr hotspots}; someone
+     * asking "is my server all right" wants the one thing to go and look at.
      */
-    private static LrText footer(EngineState state) {
-        return LrText.of(String.format(Locale.ROOT,
-                "  %s %s " + Glyphs.middot() + " own cost %.3fms/tick " + Glyphs.middot() + " uptime %s",
-                LagRadar.NAME, LagRadar.VERSION, state.selfCostMillisPerTick(),
-                Texts.durationText(Duration.ofMillis(state.uptimeMillis()))), LrColor.DARK_GRAY);
+    private static void addCause(List<LrText> lines, EngineState state) {
+        lines.add(LrText.empty());
+
+        Contributor top = state.contributors().isEmpty() ? null : state.contributors().get(0);
+        if (top == null || top.type() == ContributorType.UNKNOWN) {
+            lines.add(LrText.of("  Cause", LrColor.GRAY));
+            lines.add(LrText.of("    Nothing in the world looks unusual.", LrColor.WHITE));
+            lines.add(LrText.of("    Probably code, not a place.", LrColor.DARK_GRAY));
+            return;
+        }
+
+        lines.add(LrText.of("  Likely cause", LrColor.GRAY));
+        lines.add(LrText.concat(
+                LrText.of("    ", LrColor.GRAY),
+                LrText.of(plainSummary(top), LrColor.WHITE)));
+
+        // A short human sentence rather than an evidence tag. The tags still exist on
+        // /lr why, where there is room to explain what they mean.
+        boolean correlated = top.reasons().stream()
+                .anyMatch(reason -> reason.grade() == EvidenceGrade.CORRELATED);
+        if (correlated) {
+            lines.add(LrText.of("    It appeared just before things slowed down.",
+                    LrColor.YELLOW));
+        }
+    }
+
+    /**
+     * A contributor as one short phrase.
+     *
+     * <p>"3,732 villagers at x472 z-40" rather than a comma-separated inventory of every
+     * category present. The dominant thing is what somebody acts on.
+     */
+    static String plainSummary(Contributor contributor) {
+        Hotspot hotspot = contributor.hotspot().orElse(null);
+        if (hotspot == null) {
+            return contributor.title();
+        }
+
+        EntityCategory dominant = hotspot.counts()
+                .dominantEntityCategory(LagRadarConfig.defaults().hotspots().entityWeightArray());
+        String what = dominant == null
+                ? Texts.numberText(hotspot.counts().total()) + " block entities"
+                : Texts.numberText(hotspot.counts().of(dominant)) + " "
+                        + dominant.displayName().toLowerCase(Locale.ROOT);
+
+        return what + " at x" + hotspot.blockX() + " z" + hotspot.blockZ();
+    }
+
+    private static void addFooter(List<LrText> lines, EngineState state) {
+        if (state.isDegraded()) {
+            lines.add(command("/lr where", "the exact spot"));
+            lines.add(command("/lr why", "how sure, and why"));
+        } else {
+            lines.add(command("/lr perf", "tick time detail"));
+        }
+        lines.add(LrText.of(String.format(Locale.ROOT, "  %s %s costs %.2fms per tick",
+                LagRadar.NAME, LagRadar.VERSION, state.selfCostMillisPerTick()),
+                LrColor.DARK_GRAY));
+    }
+
+    /** Command hints are padded to a fixed column so the descriptions line up. */
+    private static final int COMMAND_COLUMN = 11;
+
+    private static LrText command(String command, String description) {
+        String padding = " ".repeat(Math.max(1, COMMAND_COLUMN - command.length()));
+        return LrText.concat(
+                LrText.of("  " + command, LrColor.AQUA)
+                        .runOnClick(command)
+                        .hover("Run " + command),
+                LrText.of(padding + description, LrColor.DARK_GRAY));
     }
 }

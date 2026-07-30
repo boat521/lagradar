@@ -103,9 +103,9 @@ public final class SuddenChangeDetector implements Detector {
 
     private static Severity severityFor(double ratio) {
         if (ratio >= 5.0) {
-            return Severity.SEVERE;
+            return Severity.LAGGING;
         }
-        return Severity.WARN;
+        return Severity.SLOW;
     }
 
     @Override

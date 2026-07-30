@@ -5,7 +5,44 @@ All notable changes to Lag Radar are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] — 2026-07-29
+## [1.0.0] — 2026-07-30
+
+First release. Paper 26.2 only.
+
+### Notes on the output
+
+Lag Radar reports **three** states — Healthy, Slow, Lagging — and they are derived from
+measured impact rather than from a ratio against a learned baseline. It is not possible for
+it to report a problem on a server delivering full tick rate inside its tick budget.
+
+The status screen is deliberately short: what is wrong, how bad, and the one thing to look
+at. Percentiles, memory, GC and entity totals moved to `/lr perf` and `/lr why`. An earlier
+build showed everything at once and a real user's reaction was, fairly, that it was
+unreadable.
+
+### Fixed before release
+
+Found by running it on a live server rather than by testing:
+
+- Reported a severe problem on a server running at 18ms with a full 20 TPS. Severity is now
+  capped by measured impact.
+- Learned a baseline of 0.7ms while idle, after which ordinary load looked like a
+  seventeen-fold regression. The baseline reference is now floored, and is only displayed
+  when it means something.
+- Treated world generation as a server fault. A fresh world peaked at 1554ms; that is the
+  server doing work that was asked of it. Startup is now given a warm-up period and spikes
+  during heavy chunk loading are attributed to chunk loading.
+- Recorded an incident peak of 1554ms taken from before the incident began, because the
+  peak was read from a window reaching back past the onset.
+- Split one villager farm into three separate suspects at adjacent coordinates.
+- Ranked "61 other blocks" as a suspect, purely because the server-wide median chunk was
+  almost empty. Signs and banners are free to tick.
+- Rendered every box character, arrow and sparkline as `?` on a Windows console.
+- Never enforced `reports.max-stored`, so generated reports accumulated without limit.
+
+---
+
+## [1.0.0-rc] — 2026-07-29
 
 First release. Paper 26.2 only.
 

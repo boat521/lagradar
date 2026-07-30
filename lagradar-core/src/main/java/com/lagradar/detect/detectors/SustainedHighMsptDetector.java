@@ -65,7 +65,7 @@ public final class SustainedHighMsptDetector implements Detector {
         double enter = thresholds.msptEnter();
         if (context.baseline().isEstablished()) {
             enter = Math.max(enter,
-                    context.baseline().normalMspt() * thresholds.msptBaselineMultiplier());
+                    context.baseline().referenceMspt() * thresholds.msptBaselineMultiplier());
         }
 
         // Rebuild the gate when the effective threshold moves, preserving the shape
@@ -92,12 +92,12 @@ public final class SustainedHighMsptDetector implements Detector {
 
     private static Severity severityFor(double mspt, double enter) {
         if (mspt >= enter * 4.0) {
-            return Severity.CRITICAL;
+            return Severity.LAGGING;
         }
         if (mspt >= enter * 2.0) {
-            return Severity.SEVERE;
+            return Severity.LAGGING;
         }
-        return Severity.WARN;
+        return Severity.SLOW;
     }
 
     @Override

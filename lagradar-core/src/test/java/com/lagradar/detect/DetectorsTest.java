@@ -1,5 +1,6 @@
 package com.lagradar.detect;
 
+import static com.lagradar.detect.Fixtures.SETTLED_UPTIME;
 import static com.lagradar.detect.Fixtures.baselineAt;
 import static com.lagradar.detect.Fixtures.context;
 import static com.lagradar.detect.Fixtures.defaults;
@@ -34,7 +35,7 @@ class DetectorsTest {
         for (int second = 0; second <= seconds; second++) {
             last = detector.evaluate(new DetectorContext(
                     base.stats(), base.health(), base.baseline(), base.config(),
-                    base.nowMillis() + second * 1000L, base.incidentStartTimes()));
+                    base.nowMillis() + second * 1000L, SETTLED_UPTIME, base.incidentStartTimes()));
         }
         return last;
     }
@@ -82,7 +83,7 @@ class DetectorsTest {
         Finding finding = new SpikeStormDetector(defaults())
                 .evaluate(context(stats, 120_000L)).orElseThrow();
         assertEquals(FindingType.SPIKE_STORM, finding.type());
-        assertTrue(finding.severity().atLeast(Severity.WARN));
+        assertTrue(finding.severity().atLeast(Severity.SLOW));
     }
 
     @Test
@@ -91,7 +92,7 @@ class DetectorsTest {
         feedSpikes(stats, 45, 200.0, 60);
         Finding finding = new SpikeStormDetector(defaults())
                 .evaluate(context(stats, 120_000L)).orElseThrow();
-        assertTrue(finding.severity().atLeast(Severity.SEVERE));
+        assertTrue(finding.severity().atLeast(Severity.LAGGING));
     }
 
     // ------------------------------------------------------- sustained tick time
@@ -114,7 +115,7 @@ class DetectorsTest {
         DetectorContext ctx = context(stats, healthyMemory(), baselineAt(35.0), 660_000L);
 
         Finding finding = settle(new SustainedHighMsptDetector(defaults()), ctx, 60).orElseThrow();
-        assertTrue(finding.severity().atLeast(Severity.WARN));
+        assertTrue(finding.severity().atLeast(Severity.SLOW));
     }
 
     @Test
@@ -143,7 +144,7 @@ class DetectorsTest {
         StatsStore stats = steady(250.0, 120);
         DetectorContext ctx = context(stats, healthyMemory(), unestablishedBaseline(), 120_000L);
         Finding finding = settle(new SustainedHighMsptDetector(defaults()), ctx, 60).orElseThrow();
-        assertTrue(finding.severity().atLeast(Severity.SEVERE), "got " + finding.severity());
+        assertTrue(finding.severity().atLeast(Severity.LAGGING), "got " + finding.severity());
     }
 
     // ------------------------------------------------------------------------ TPS
@@ -226,7 +227,7 @@ class DetectorsTest {
     void recurringDetectsEvenlySpacedIncidents() {
         List<Long> everyTenMinutes = List.of(0L, 600_000L, 1_200_000L, 1_800_000L);
         DetectorContext ctx = new DetectorContext(steady(20.0, 60), healthyMemory(),
-                unestablishedBaseline(), defaults(), 1_900_000L, everyTenMinutes);
+                unestablishedBaseline(), defaults(), 1_900_000L, SETTLED_UPTIME, everyTenMinutes);
 
         Finding finding = new RecurringDetector(defaults()).evaluate(ctx).orElseThrow();
         assertEquals(Severity.NOTICE, finding.severity(),
@@ -237,7 +238,7 @@ class DetectorsTest {
     void recurringIgnoresRandomlySpacedIncidents() {
         List<Long> irregular = List.of(0L, 60_000L, 900_000L, 2_400_000L);
         DetectorContext ctx = new DetectorContext(steady(20.0, 60), healthyMemory(),
-                unestablishedBaseline(), defaults(), 2_500_000L, irregular);
+                unestablishedBaseline(), defaults(), 2_500_000L, SETTLED_UPTIME, irregular);
 
         assertTrue(new RecurringDetector(defaults()).evaluate(ctx).isEmpty(),
                 "three unrelated incidents are not a pattern; claiming otherwise is astrology");
@@ -246,7 +247,7 @@ class DetectorsTest {
     @Test
     void recurringNeedsAtLeastThreeIncidents() {
         DetectorContext ctx = new DetectorContext(steady(20.0, 60), healthyMemory(),
-                unestablishedBaseline(), defaults(), 700_000L, List.of(0L, 600_000L));
+                unestablishedBaseline(), defaults(), 700_000L, SETTLED_UPTIME, List.of(0L, 600_000L));
         assertTrue(new RecurringDetector(defaults()).evaluate(ctx).isEmpty());
     }
 
@@ -256,15 +257,15 @@ class DetectorsTest {
     void overallSeverityIsTheMaximumAcrossFindings() {
         List<Finding> findings = List.of(
                 Finding.of(FindingType.TICK_SPIKE, Severity.NOTICE, 0L).build(),
-                Finding.of(FindingType.SPIKE_STORM, Severity.SEVERE, 0L).build(),
-                Finding.of(FindingType.MEMORY_PRESSURE, Severity.WARN, 0L).build());
+                Finding.of(FindingType.SPIKE_STORM, Severity.LAGGING, 0L).build(),
+                Finding.of(FindingType.MEMORY_PRESSURE, Severity.SLOW, 0L).build());
 
-        assertEquals(Severity.SEVERE, new DetectorRegistry(defaults()).overallSeverity(findings));
+        assertEquals(Severity.LAGGING, new DetectorRegistry(defaults()).overallSeverity(findings, context(steady(90.0, 120), 120_000L)));
     }
 
     @Test
     void overallSeverityOfNothingIsHealthy() {
-        assertEquals(Severity.OK, new DetectorRegistry(defaults()).overallSeverity(List.of()));
+        assertEquals(Severity.OK, new DetectorRegistry(defaults()).overallSeverity(List.of(), context(steady(20.0, 120), 120_000L)));
     }
 
     @Test
@@ -275,7 +276,7 @@ class DetectorsTest {
         List<Finding> findings = List.of();
         for (int second = 0; second <= 120; second++) {
             findings = registry.evaluateAll(new DetectorContext(ctx.stats(), ctx.health(),
-                    ctx.baseline(), ctx.config(), ctx.nowMillis() + second * 1000L, List.of()));
+                    ctx.baseline(), ctx.config(), ctx.nowMillis() + second * 1000L, SETTLED_UPTIME, List.of()));
         }
         assertTrue(findings.isEmpty(), "a healthy server must be silent, got " + findings);
     }
@@ -288,7 +289,7 @@ class DetectorsTest {
         DetectorContext ctx = context(steady(60.0, 120), 120_000L);
         for (int second = 0; second <= 60; second++) {
             registry.evaluateAll(new DetectorContext(ctx.stats(), ctx.health(), ctx.baseline(),
-                    ctx.config(), ctx.nowMillis() + second * 1000L, List.of()));
+                    ctx.config(), ctx.nowMillis() + second * 1000L, SETTLED_UPTIME, List.of()));
         }
         assertFalse(registry.evaluateAll(ctx).isEmpty());
 

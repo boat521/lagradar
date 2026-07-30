@@ -75,12 +75,12 @@ public final class TpsDegradationDetector implements Detector {
 
     private static Severity severityFor(double tps) {
         if (tps < 10.0) {
-            return Severity.CRITICAL;
+            return Severity.LAGGING;
         }
         if (tps < 15.0) {
-            return Severity.SEVERE;
+            return Severity.LAGGING;
         }
-        return Severity.WARN;
+        return Severity.SLOW;
     }
 
     @Override

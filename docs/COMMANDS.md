@@ -15,28 +15,36 @@ The one-screen answer to "is my server all right". Also what a bare `/lagradar` 
 **Permission:** `lagradar.use`
 
 ```
--- Lag Radar | Status ----------------------
-  Warning - performance is degraded for 58s
-  TPS 20.0   MSPT 35.7ms   p95 46.6ms
-  Last minute  ........____________.____...,#
-  Memory ####...... 35%   GC 0%   Players 0
-  Entities 3,484   Block entities 129   Chunks 121
-  Most suspicious  Area near 24, -8 in world
-  Lag Radar 1.0.0 | own cost 0.033ms/tick | uptime 2m 23s
+-- Lag Radar ------------------------
+
+  Server is LAGGING   started 2m 46s ago
+
+  Tick time  70ms
+  TPS        14.4
+
+  Likely cause
+    2,940 items at x24 z-8
+    It appeared just before things slowed down.
+
+  /lr where  the exact spot
+  /lr why    how sure, and why
+  Lag Radar 1.0.0 costs 0.05ms per tick
 ```
 
 Reading it:
 
-- **First line** is a verdict in words, not a number to interpret. On a healthy server it
-  reads `Healthy - nothing needs attention`.
-- **`p95`** is the tick time 95% of ticks came in under. A server averaging 22 ms with a
-  p95 of 90 ms is stuttering badly, and the average alone hides that.
-- **`normal`** appears once Lag Radar has learned your server's baseline, showing what it
-  considers normal for *you*.
-- **`Most suspicious`** only appears while something is actually wrong, and only when the
-  evidence supports naming something. Click it to jump to hotspots.
-- **`own cost`** is Lag Radar's measured overhead on your server. It is shown so you can
-  check the low-overhead claim instead of trusting it.
+- **`Server is`** has three possible values and no others: `HEALTHY`, `SLOW` (ticks running
+  long but tick rate holding), `LAGGING` (tick rate actually dropping). It is tied to
+  measured impact, so it cannot say `LAGGING` while TPS is 20.
+- **`Likely cause`** shows one suspect, not a list, and only while something is actually
+  wrong. Everything else is on `/lr why`.
+- **`normal`** appears once Lag Radar has learned your server's baseline *and* that
+  baseline is high enough to mean anything.
+- **`costs Xms per tick`** is Lag Radar's own measured overhead, so you can check the
+  low-overhead claim rather than trust it.
+
+Deliberately short. Percentiles, memory, GC, entity totals and history moved to
+`/lr perf` and `/lr why` — an earlier version showed all of it at once and was unreadable.
 
 ---
 
@@ -63,7 +71,7 @@ spikes are normal and a tool that cries wolf about them gets muted.
 
 ---
 
-## `/lagradar hotspots [world] [limit]`
+## `/lagradar where` (also `hotspots`)
 
 Ranked suspicious areas, with graded evidence. **This is the command the product is built
 around.**
@@ -71,17 +79,12 @@ around.**
 **Permission:** `lagradar.hotspots`
 
 ```
--- Lag Radar | Hotspots --------------------
-  1. Area near 24, -8 in world  (moderate evidence)
-    -> 3,000 items, 450 villagers, 39 containers, 58 other blocks across 30 chunks  [observed]
-    -> Far more loaded than a typical chunk on this server  [observed]
-    -> Villagers are among the most expensive entities to tick, because of brain and
-       workstation processing  [known pattern]
-    -> Large numbers of dropped items are a common source of tick cost, especially when
-       they cannot stack together  [known pattern]
+-- Lag Radar | Where -----------------------
 
-  Click an area to inspect it. Evidence grades: observed is measured, correlated happened
-  at the same time, known pattern is general knowledge.
+  1. 2,940 items at x24 z-8
+     appeared just before the slowdown
+
+  /lr why   why these, and how sure
 ```
 
 - Coordinates are **block** coordinates — you can teleport straight to them.
@@ -93,7 +96,35 @@ around.**
   code profiler — which is a useful answer, not a failure.
 
 Optional `world` filters to one dimension; optional `limit` (1–25) changes how many
-appear.
+appear. At most three are ever shown, because a shortlist that isn't short is just a list.
+
+---
+
+## `/lagradar why`
+
+The complete evidence, and how confident Lag Radar is.
+
+**Permission:** `lagradar.hotspots`
+
+```
+-- Lag Radar | Why -------------------------
+
+  2,940 items at x24 z-8  (strong evidence)
+    -> 2,940 items, 481 villagers, 41 containers across 35 chunks  [observed]
+    -> Far more loaded than a typical chunk on this server  [observed]
+    -> This area appeared shortly before performance degraded  [correlated]
+    -> Villagers are among the most expensive entities to tick  [known pattern]
+
+  What the labels mean
+    observed        measured. reliable.
+    correlated      happened at the same time. not proof.
+    known pattern   generally expensive. not measured here.
+
+  A big number does not prove it is the cause.
+```
+
+This is where the evidence labels are explained in place, so nobody has to remember what
+they mean.
 
 ---
 

@@ -33,22 +33,22 @@ world. It reports; you decide.
 Not "server lag detected":
 
 ```
-[Lag Radar] SEVERE - performance degraded 2m 10s ago
-  MSPT 78.4ms  |  TPS 14.2  |  peak 130ms
-  Most suspicious: Area near -408, 1176 in world
-    -> This area grew 4.7x shortly before performance degraded  [correlated]
-  Investigate: /lagradar hotspots
+[Lag Radar] LAGGING - performance worsened 30s ago
+  MSPT 70ms  |  TPS 14.4  |  peak 389ms
+  Most suspicious: 2,940 items at x24 z-8
+    -> This area appeared shortly before performance degraded  [correlated]
+  Investigate: /lr where
 ```
 
 ### Then you investigate
 
 ```
--- Lag Radar | Hotspots --------------------
-  1. Area near 24, -8 in world  (moderate evidence)
-    -> 3,000 items, 450 villagers, 39 containers across 30 chunks  [observed]
-    -> Far more loaded than a typical chunk on this server  [observed]
-    -> Villagers are among the most expensive entities to tick, because of brain
-       and workstation processing  [known pattern]
+-- Lag Radar | Where -----------------------
+
+  1. 2,940 items at x24 z-8
+     appeared just before the slowdown
+
+  /lr why   why these, and how sure
 ```
 
 Coordinates are block coordinates — click to inspect, or teleport straight there.
@@ -119,7 +119,7 @@ download statistics.
 
 `/lagradar` · `/lr` · `/radar`
 
-`status` · `perf` · `hotspots` · `entities` · `worlds` · `incidents` · `inspect` · `report`
+`status` · `where` · `why` · `perf` · `entities` · `worlds` · `incidents` · `inspect` · `report`
 · `reload` · `help`
 
 Eight granular permission nodes, all defaulting to operator.

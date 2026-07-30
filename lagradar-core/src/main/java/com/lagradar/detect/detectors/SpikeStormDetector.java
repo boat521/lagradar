@@ -37,6 +37,12 @@ import java.util.Optional;
  */
 public final class SpikeStormDetector implements Detector {
 
+    /**
+     * Chunk loads per second above which spikes are attributed to world generation
+     * rather than to a problem.
+     */
+    private static final double CHUNK_CHURN_SUPPRESSION = 15.0;
+
     private final Hysteresis gate;
     private final int enterCount;
 
@@ -57,6 +63,16 @@ public final class SpikeStormDetector implements Detector {
     public Optional<Finding> evaluate(DetectorContext context) {
         LagRadarConfig.Thresholds thresholds = context.config().thresholds();
         int windowSeconds = (int) thresholds.spikeStormWindowSeconds();
+
+        // Generating terrain produces long ticks by design. A fresh world was seen
+        // peaking at 1554 ms, and reporting that as a server fault is simply wrong --
+        // nothing is broken, the server is doing work the player asked for. High chunk
+        // churn is the signal that this is what is happening.
+        if (context.health().chunkChurnPerSecond(windowSeconds) >= CHUNK_CHURN_SUPPRESSION) {
+            gate.reset();
+            return Optional.empty();
+        }
+
         int spikes = context.stats().spikeCount(windowSeconds, thresholds.spikeNanos());
 
         if (!gate.update(spikes, context.nowMillis())) {
@@ -75,12 +91,12 @@ public final class SpikeStormDetector implements Detector {
 
     private Severity severityFor(int spikes) {
         if (spikes >= enterCount * 8) {
-            return Severity.CRITICAL;
+            return Severity.LAGGING;
         }
         if (spikes >= enterCount * 3) {
-            return Severity.SEVERE;
+            return Severity.LAGGING;
         }
-        return Severity.WARN;
+        return Severity.SLOW;
     }
 
     @Override
