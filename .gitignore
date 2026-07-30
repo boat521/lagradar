@@ -7,3 +7,4 @@ test-servers/
 .idea/
 *.iml
 .DS_Store
+lagradar-fabric/run/

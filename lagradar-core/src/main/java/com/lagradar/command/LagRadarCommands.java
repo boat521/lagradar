@@ -34,6 +34,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Five commands, written once and shared by every platform.
@@ -62,28 +63,51 @@ import java.util.function.Consumer;
 public final class LagRadarCommands<S> {
 
     private final SourceAdapter<S> adapter;
-    private final DiagnosticsEngine engine;
+
+    /**
+     * Resolved when a command runs, not when the tree is built.
+     *
+     * <p>Fabric fires its command-registration callback <em>before</em> the server-started
+     * event, so an engine captured at construction time would still be null and the tree
+     * would silently fail to register. Looking it up lazily makes registration independent
+     * of platform startup ordering.
+     */
+    private final Supplier<DiagnosticsEngine> engineSupplier;
+
     private final Runnable reloadAction;
     private final Consumer<S> reportAction;
 
     public LagRadarCommands(
             SourceAdapter<S> adapter,
-            DiagnosticsEngine engine,
+            Supplier<DiagnosticsEngine> engineSupplier,
             Runnable reloadAction,
             Consumer<S> reportAction) {
         this.adapter = adapter;
-        this.engine = engine;
+        this.engineSupplier = engineSupplier;
         this.reloadAction = reloadAction;
         this.reportAction = reportAction;
+    }
+
+    /** Convenience for platforms that already have the engine when registering. */
+    public LagRadarCommands(
+            SourceAdapter<S> adapter,
+            DiagnosticsEngine engine,
+            Runnable reloadAction,
+            Consumer<S> reportAction) {
+        this(adapter, () -> engine, reloadAction, reportAction);
+    }
+
+    private DiagnosticsEngine engine() {
+        return engineSupplier.get();
     }
 
     public LiteralCommandNode<S> build() {
         return LiteralArgumentBuilder.<S>literal(LagRadar.ID)
                 .requires(source -> can(source, Permissions.USE))
                 // A bare /lr answers the question people actually have.
-                .executes(context -> send(context, StatusView.render(engine.state(), now())))
+                .executes(context -> send(context, StatusView.render(engine().state(), now())))
                 .then(literal("info", Permissions.USE,
-                        context -> send(context, InfoView.render(engine.state(), now()))))
+                        context -> send(context, InfoView.render(engine().state(), now()))))
                 .then(here())
                 .then(history())
                 .then(literal("report", Permissions.REPORT, context -> {
@@ -122,12 +146,12 @@ public final class LagRadarCommands<S> {
         return LiteralArgumentBuilder.<S>literal("history")
                 .requires(source -> can(source, Permissions.USE))
                 .executes(context -> send(context, HistoryView.renderList(
-                        engine.incidents().recent(10), engine.incidents().current(), now())))
+                        engine().incidents().recent(10), engine().incidents().current(), now())))
                 .then(RequiredArgumentBuilder.<S, Integer>argument("id",
                                 IntegerArgumentType.integer(1))
                         .executes(context -> {
                             int id = IntegerArgumentType.getInteger(context, "id");
-                            return engine.incidents().byId(id)
+                            return engine().incidents().byId(id)
                                     .map(incident -> send(context,
                                             HistoryView.renderDetail(incident, now())))
                                     .orElseGet(() -> send(context, error(
@@ -143,13 +167,13 @@ public final class LagRadarCommands<S> {
                     + "Use /lr here <world> <chunkX> <chunkZ>."));
         }
         Pos pos = position.get();
-        return send(context, HereView.render(engine.bridge()
+        return send(context, HereView.render(engine().bridge()
                 .inspectChunk(pos.world(), pos.chunk().x(), pos.chunk().z())));
     }
 
     private int inspectAtCoordinates(CommandContext<S> context) {
         String worldName = StringArgumentType.getString(context, "world");
-        Optional<WorldRef> world = engine.worlds().stream()
+        Optional<WorldRef> world = engine().worlds().stream()
                 .filter(candidate -> candidate.name().equalsIgnoreCase(worldName))
                 .findFirst();
 
@@ -157,7 +181,7 @@ public final class LagRadarCommands<S> {
             return send(context, error("There is no world called \"" + worldName + "\"."));
         }
 
-        ChunkDetail detail = engine.bridge().inspectChunk(world.get(),
+        ChunkDetail detail = engine().bridge().inspectChunk(world.get(),
                 IntegerArgumentType.getInteger(context, "chunkX"),
                 IntegerArgumentType.getInteger(context, "chunkZ"));
         return send(context, HereView.render(detail));
@@ -169,7 +193,7 @@ public final class LagRadarCommands<S> {
         return RequiredArgumentBuilder.<S, String>argument("world", StringArgumentType.word())
                 .suggests((context, builder) -> {
                     String remaining = builder.getRemainingLowerCase();
-                    engine.worlds().stream()
+                    engine().worlds().stream()
                             .map(WorldRef::name)
                             .filter(name -> name.toLowerCase(java.util.Locale.ROOT)
                                     .startsWith(remaining))
