@@ -69,7 +69,7 @@ class AlertTest {
         assertTrue(out.contains("2m 10s"), "must state when it started: " + out);
         // Block coordinates, not chunk coordinates: an admin can teleport to these.
         assertTrue(out.contains("-408, 1176"), "must name the suspicious area: " + out);
-        assertTrue(out.contains("/lagradar hotspots"), "must offer a next step: " + out);
+        assertTrue(out.contains("/lr info"), "must offer a next step: " + out);
         assertTrue(out.contains("correlated"), "must show what the evidence is worth: " + out);
     }
 

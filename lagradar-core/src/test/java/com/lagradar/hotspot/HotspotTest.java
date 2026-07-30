@@ -175,7 +175,7 @@ class HotspotTest {
     void inspectCommandPointsAtTheArea() {
         Hotspot hotspot = new AreaClusterer(CONFIG)
                 .cluster(entriesAt(new int[][] {{-26, 73}}, 500), WORLD).get(0);
-        assertEquals("/lagradar inspect world -26 73", hotspot.inspectCommand());
+        assertEquals("/lr here world -26 73", hotspot.inspectCommand());
     }
 
     // ------------------------------------------------------------ evidence grades

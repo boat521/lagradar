@@ -69,9 +69,15 @@ public record Hotspot(
         return center.centerBlockZ();
     }
 
-    /** The command that inspects this area, used for click-to-run. */
+    /**
+     * The command that looks inside this area, used for click-to-run.
+     *
+     * <p>Must stay in step with the actual command surface. It did not once, and clicking
+     * an area produced "Incorrect argument for command" -- which is worse than the link not
+     * being there. A test now parses every clickable command in rendered output.
+     */
     public String inspectCommand() {
-        return "/lagradar inspect " + world.name() + " " + center.x() + " " + center.z();
+        return "/lr here " + world.name() + " " + center.x() + " " + center.z();
     }
 
     /** Human location, e.g. {@code -412, 1180 in world}. */

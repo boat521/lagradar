@@ -88,9 +88,9 @@ public final class AlertComposer {
 
         lines.add(LrText.concat(
                 LrText.of("  Investigate: ", LrColor.GRAY),
-                LrText.of("/lagradar hotspots", LrColor.AQUA)
-                        .runOnClick("/lagradar hotspots")
-                        .hover("Show ranked suspicious areas")));
+                LrText.of("/lr info", LrColor.AQUA)
+                        .runOnClick("/lr info")
+                        .hover("Show what is suspicious, and why")));
 
         return AlertMessage.of(incident.peakSeverity(), kind, LrText.lines(lines));
     }
@@ -192,7 +192,7 @@ public final class AlertComposer {
                         LrText.of(Texts.decimalText(incident.msptPeak()) + "ms", LrColor.WHITE),
                         LrText.of("  " + Glyphs.middot() + "  recorded as ", LrColor.GRAY),
                         LrText.of(incident.reference(), LrColor.AQUA)
-                                .runOnClick("/lagradar incidents " + incident.id())
+                                .runOnClick("/lr history " + incident.id())
                                 .hover("View the full incident record")));
 
         return AlertMessage.of(com.lagradar.detect.Severity.OK,

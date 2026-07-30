@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.lagradar.census.EntityCategory;
 import com.lagradar.config.LagRadarConfig;
 import com.lagradar.engine.DiagnosticsEngine;
+import com.lagradar.engine.EngineState;
 import com.lagradar.fake.FakeClock;
 import com.lagradar.fake.FakePlatformBridge;
 import com.lagradar.fake.FakeWorld;
@@ -137,8 +138,13 @@ class CommandTest {
 
         List<String> reloads = new ArrayList<>();
         CommandDispatcher<TestSource> dispatcher = new CommandDispatcher<>();
-        dispatcher.getRoot().addChild(new LagRadarCommands<>(new TestAdapter(), engine,
-                () -> reloads.add("reloaded"), source -> { }).build());
+        var root = new LagRadarCommands<>(new TestAdapter(), engine,
+                () -> reloads.add("reloaded"), source -> { }).build();
+        dispatcher.getRoot().addChild(root);
+        // The platform registers /lr and /radar as aliases. Registering one here means
+        // clickable commands written as "/lr ..." are parsed the way a player runs them.
+        dispatcher.register(com.mojang.brigadier.builder.LiteralArgumentBuilder
+                .<TestSource>literal("lr").redirect(root));
 
         return new Harness(dispatcher, engine, reloads);
     }
@@ -326,6 +332,87 @@ class CommandTest {
         String out = h.run(admin(), "lagradar reload");
         assertTrue(h.reloads().contains("reloaded"));
         assertTrue(out.toLowerCase(Locale.ROOT).contains("history was kept"), out);
+    }
+
+    /** Collects every click-to-run command in a rendered tree. */
+    private static void collectClickCommands(LrText text, List<String> into) {
+        String command = text.clickCommandOrNull();
+        if (command != null) {
+            into.add(command);
+        }
+        text.children().forEach(child -> collectClickCommands(child, into));
+    }
+
+    @Test
+    void everyClickableCommandActuallyExists(@TempDir Path dir) {
+        // Clicking an area once produced "Incorrect argument for command" because the
+        // link still pointed at a command that had been removed. A dead link is worse
+        // than no link, so every clickable command is parsed here rather than trusted.
+        Harness h = harness(dir);
+        EngineState state = h.engine().state();
+
+        List<LrText> rendered = List.of(
+                com.lagradar.command.views.StatusView.render(state, 1_000L),
+                com.lagradar.command.views.InfoView.render(state, 1_000L),
+                com.lagradar.command.views.HistoryView.renderList(
+                        h.engine().incidents().recent(10),
+                        h.engine().incidents().current(), 1_000L));
+
+        List<String> commands = new ArrayList<>();
+        rendered.forEach(text -> collectClickCommands(text, commands));
+        assertFalse(commands.isEmpty(), "no clickable commands were found to check");
+
+        for (String command : commands) {
+            String withoutSlash = command.startsWith("/") ? command.substring(1) : command;
+            var parse = h.dispatcher().parse(withoutSlash, admin());
+            assertTrue(parse.getExceptions().isEmpty(),
+                    "clickable command does not parse: " + command + " -> "
+                            + parse.getExceptions().values());
+            assertTrue(parse.getReader().getRemaining().isEmpty(),
+                    "clickable command has unparsed trailing input: " + command
+                            + " (left over: " + parse.getReader().getRemaining() + ")");
+        }
+    }
+
+    @Test
+    void everyCommandMentionedInOutputActuallyExists(@TempDir Path dir) {
+        // Covers text that names a command without being clickable, which is how
+        // "use /hotspots" survived after /hotspots was deleted.
+        Harness h = harness(dir);
+        Set<String> known = Set.of("info", "here", "history", "report", "reload");
+
+        for (String screen : new String[] {"", "info", "history"}) {
+            String out = h.run(admin(), ("lagradar " + screen).trim());
+            var matcher = java.util.regex.Pattern
+                    .compile("/(?:lr|lagradar|radar)\s+([a-z]+)")
+                    .matcher(out);
+            while (matcher.find()) {
+                assertTrue(known.contains(matcher.group(1)),
+                        "output of '" + screen + "' mentions /lr " + matcher.group(1)
+                                + ", which is not a command");
+            }
+        }
+    }
+
+    @Test
+    void alertsOnlyPointAtCommandsThatExist(@TempDir Path dir) {
+        Harness h = harness(dir);
+        var incident = new com.lagradar.incident.Incident(1, 0L, 0L,
+                com.lagradar.detect.Severity.LAGGING, 78.0, 130.0, 96.0, 14.0, 15.0,
+                List.of("Sustained high tick time"), java.util.Map.of(), List.of());
+
+        for (var kind : com.lagradar.alert.AlertMessage.AlertKind.values()) {
+            var alert = new com.lagradar.alert.AlertComposer(LagRadarConfig.defaults())
+                    .compose(incident, List.of(), kind, 130_000L);
+
+            List<String> commands = new ArrayList<>();
+            collectClickCommands(alert.body(), commands);
+            for (String command : commands) {
+                var parse = h.dispatcher().parse(command.substring(1), admin());
+                assertTrue(parse.getExceptions().isEmpty(),
+                        kind + " alert links to a command that does not parse: " + command);
+            }
+        }
     }
 
     @Test
