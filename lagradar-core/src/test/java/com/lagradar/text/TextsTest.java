@@ -6,9 +6,39 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class TextsTest {
+
+    /**
+     * Glyph mode is auto-detected from the console encoding, which differs between a
+     * developer's terminal and CI. These tests pin it so they assert a known set.
+     */
+    @BeforeEach
+    void useUnicodeGlyphs() {
+        Glyphs.useAscii(false);
+    }
+
+    @AfterEach
+    void restoreDetectedGlyphs() {
+        Glyphs.useAscii(!Glyphs.consoleSupportsUnicode());
+    }
+
+    @Test
+    void asciiFallbackKeepsWidthAndAvoidsUnencodableCharacters() {
+        // A legacy Windows console renders block drawing as question marks, which was
+        // confirmed on a real Paper server, so there has to be a readable fallback.
+        Glyphs.useAscii(true);
+        String rendered = Texts.sparkline(new double[] {0, 2, 4, 7}, 5, 7).plain();
+        assertEquals(4, rendered.length());
+        assertTrue(rendered.chars().allMatch(c -> c < 128), "fallback must be pure ASCII: " + rendered);
+
+        String bar = Texts.bar(0.5, 10, LrColor.GREEN).plain();
+        assertEquals(10, bar.length());
+        assertTrue(bar.chars().allMatch(c -> c < 128), "fallback must be pure ASCII: " + bar);
+    }
 
     @Test
     void sparklineUsesTheFullGlyphRangeAndKeepsWidth() {

@@ -30,9 +30,6 @@ import java.util.Locale;
  */
 public final class Texts {
 
-    /** Sparkline glyphs, lowest to highest. */
-    private static final char[] SPARK = {'▁', '▂', '▃', '▄',
-                                         '▅', '▆', '▇', '█'};
 
     public enum Alignment {
         LEFT,
@@ -123,8 +120,9 @@ public final class Texts {
         for (double value : values) {
             int level = range <= 0.0001
                     ? 0
-                    : (int) Math.round((value - min) / range * (SPARK.length - 1));
-            glyphs.add(LrText.of(String.valueOf(SPARK[Math.clamp(level, 0, SPARK.length - 1)]),
+                    : (int) Math.round((value - min) / range * (Glyphs.sparkGlyphs().length - 1));
+            char[] spark = Glyphs.sparkGlyphs();
+            glyphs.add(LrText.of(String.valueOf(spark[Math.clamp(level, 0, spark.length - 1)]),
                     thresholdColor(value, warnAt, severeAt)));
         }
         return LrText.concat(glyphs);
@@ -222,7 +220,7 @@ public final class Texts {
     public static LrText bar(double fraction, int width, LrColor color) {
         int filled = (int) Math.round(Math.clamp(fraction, 0.0, 1.0) * width);
         return LrText.concat(
-                LrText.of("█".repeat(filled), color),
-                LrText.of("░".repeat(Math.max(0, width - filled)), LrColor.DARK_GRAY));
+                LrText.of(Glyphs.barFilled().repeat(filled), color),
+                LrText.of(Glyphs.barEmpty().repeat(Math.max(0, width - filled)), LrColor.DARK_GRAY));
     }
 }

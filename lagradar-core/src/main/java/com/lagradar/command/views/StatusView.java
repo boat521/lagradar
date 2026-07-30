@@ -20,6 +20,7 @@ import com.lagradar.engine.EngineState;
 import com.lagradar.hotspot.Contributor;
 import com.lagradar.hotspot.ContributorType;
 import com.lagradar.stats.HealthSample;
+import com.lagradar.text.Glyphs;
 import com.lagradar.text.LrColor;
 import com.lagradar.text.LrText;
 import com.lagradar.text.Palette;
@@ -69,7 +70,7 @@ public final class StatusView {
         if (state.isHealthy()) {
             return LrText.concat(
                     LrText.of("  Healthy", color).bold(),
-                    LrText.of(" — nothing needs attention", LrColor.GRAY));
+                    LrText.of(" " + Glyphs.dash() + " nothing needs attention", LrColor.GRAY));
         }
 
         String detail = state.currentIncident()
@@ -78,7 +79,7 @@ public final class StatusView {
 
         return LrText.concat(
                 LrText.of("  " + state.severity().displayName(), color).bold(),
-                LrText.of(" — performance is degraded" + detail, LrColor.GRAY));
+                LrText.of(" " + Glyphs.dash() + " performance is degraded" + detail, LrColor.GRAY));
     }
 
     private static LrText performanceLine(EngineState state) {
@@ -103,7 +104,7 @@ public final class StatusView {
     private static LrText sparklineLine(EngineState state) {
         double[] history = state.msptHistory();
         if (history.length < 2) {
-            return LrText.of("  Collecting history…", LrColor.DARK_GRAY);
+            return LrText.of("  Collecting history" + Glyphs.ellipsis(), LrColor.DARK_GRAY);
         }
         return LrText.concat(
                 LrText.of("  Last minute  ", LrColor.GRAY),
@@ -129,7 +130,7 @@ public final class StatusView {
 
     private static java.util.Optional<LrText> worldLine(EngineState state) {
         if (!state.hasCensusData()) {
-            return java.util.Optional.of(LrText.of("  Counting entities…", LrColor.DARK_GRAY));
+            return java.util.Optional.of(LrText.of("  Counting entities" + Glyphs.ellipsis(), LrColor.DARK_GRAY));
         }
         var totals = state.census().totals();
         HealthSample health = state.health();
@@ -150,13 +151,13 @@ public final class StatusView {
         Contributor top = state.contributors().get(0);
         if (top.type() == ContributorType.UNKNOWN) {
             return java.util.Optional.of(
-                    LrText.of("  No clear contributor — see /lagradar hotspots", LrColor.GRAY));
+                    LrText.of("  No clear contributor " + Glyphs.dash() + " see /lagradar hotspots", LrColor.GRAY));
         }
         return java.util.Optional.of(LrText.concat(
                 LrText.of("  Most suspicious  ", LrColor.GRAY),
                 LrText.of(top.title(), Palette.forConfidence(top.confidence()))
                         .runOnClick("/lagradar hotspots")
-                        .hover(top.confidenceLabel() + " — click for detail")));
+                        .hover(top.confidenceLabel() + ", click for detail")));
     }
 
     /**
@@ -165,7 +166,7 @@ public final class StatusView {
      */
     private static LrText footer(EngineState state) {
         return LrText.of(String.format(Locale.ROOT,
-                "  %s %s · own cost %.3fms/tick · uptime %s",
+                "  %s %s " + Glyphs.middot() + " own cost %.3fms/tick " + Glyphs.middot() + " uptime %s",
                 LagRadar.NAME, LagRadar.VERSION, state.selfCostMillisPerTick(),
                 Texts.durationText(Duration.ofMillis(state.uptimeMillis()))), LrColor.DARK_GRAY);
     }

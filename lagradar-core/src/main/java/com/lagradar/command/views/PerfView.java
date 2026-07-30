@@ -18,6 +18,7 @@ package com.lagradar.command.views;
 import com.lagradar.engine.EngineState;
 import com.lagradar.stats.WindowStats;
 import com.lagradar.text.LrColor;
+import com.lagradar.text.Glyphs;
 import com.lagradar.text.LrText;
 import com.lagradar.text.Texts;
 import java.util.ArrayList;
@@ -32,6 +33,9 @@ import java.util.Locale;
  * stuttering badly, and the mean alone conceals that completely.
  */
 public final class PerfView {
+
+    /** Placeholder for a window with no samples yet. */
+    private static final String NO_DATA = Glyphs.dash();
 
     private PerfView() {
         throw new AssertionError("No instances.");
@@ -73,7 +77,7 @@ public final class PerfView {
 
     private static void addRow(List<String[]> rows, String label, WindowStats stats) {
         if (!stats.hasData()) {
-            rows.add(new String[] {label, "—", "—", "—", "—", "—"});
+            rows.add(new String[] {label, NO_DATA, NO_DATA, NO_DATA, NO_DATA, NO_DATA});
             return;
         }
         rows.add(new String[] {

@@ -55,7 +55,7 @@ public enum EntityCategory {
     DISPLAY("Displays", 0.1),
 
     /** Everything else, including players. */
-    OTHER("Other", 0.2);
+    OTHER("Other entities", 0.2);
 
     private final String displayName;
     private final double defaultWeight;

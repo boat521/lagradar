@@ -20,6 +20,7 @@ import com.lagradar.census.CategoryCounts;
 import com.lagradar.census.EntityCategory;
 import com.lagradar.census.WorldCensus;
 import com.lagradar.engine.EngineState;
+import com.lagradar.text.Glyphs;
 import com.lagradar.text.LrText;
 import com.lagradar.text.Texts;
 import java.util.ArrayList;
@@ -54,7 +55,7 @@ public final class WorldsView {
                 Texts.numberText(world.chunksScanned()),
                 Texts.numberText(world.counts().totalEntities()),
                 Texts.numberText(world.counts().totalBlockEntities()),
-                total <= 0.0 ? "—" : Texts.percentText(world.totalWeighted() / total)});
+                total <= 0.0 ? Glyphs.dash() : Texts.percentText(world.totalWeighted() / total)});
         }
 
         lines.add(Texts.table(rows, new Texts.Alignment[] {

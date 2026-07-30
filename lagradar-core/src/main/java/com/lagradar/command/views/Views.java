@@ -19,6 +19,7 @@ import com.lagradar.LagRadar;
 import com.lagradar.hotspot.Reason;
 import com.lagradar.text.LrColor;
 import com.lagradar.text.LrText;
+import com.lagradar.text.Glyphs;
 import com.lagradar.text.Palette;
 
 /** Shared furniture, so every screen looks like part of the same product. */
@@ -31,10 +32,10 @@ final class Views {
     /** Consistent header, so an admin always knows which screen they are on. */
     static LrText title(String section) {
         return LrText.concat(
-                LrText.of("── ", LrColor.DARK_GRAY),
+                LrText.of(Glyphs.rule().repeat(2) + " ", LrColor.DARK_GRAY),
                 LrText.of(LagRadar.NAME, LrColor.AQUA).bold(),
-                LrText.of(" · " + section + " ", LrColor.GRAY),
-                LrText.of("─".repeat(Math.max(2, 28 - section.length())), LrColor.DARK_GRAY));
+                LrText.of(" " + Glyphs.middot() + " " + section + " ", LrColor.GRAY),
+                LrText.of(Glyphs.rule().repeat(Math.max(2, 28 - section.length())), LrColor.DARK_GRAY));
     }
 
     /**
@@ -46,7 +47,7 @@ final class Views {
      */
     static LrText reason(Reason reason) {
         return LrText.concat(
-                LrText.of("    → ", LrColor.DARK_GRAY),
+                LrText.of("    " + Glyphs.arrow(), LrColor.DARK_GRAY),
                 LrText.of(reason.text(), Palette.forEvidence(reason.grade())),
                 LrText.of("  [" + reason.grade().label() + "]", LrColor.DARK_GRAY)
                         .hover(reason.grade().explanation()));

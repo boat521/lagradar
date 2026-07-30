@@ -43,7 +43,7 @@ public enum BlockEntityCategory {
     CHEST_LIKE("Containers", 0.05),
 
     /** Signs, banners, skulls, and similar. Negligible. */
-    OTHER("Other", 0.02);
+    OTHER("Other blocks", 0.02);
 
     private final String displayName;
     private final double defaultWeight;

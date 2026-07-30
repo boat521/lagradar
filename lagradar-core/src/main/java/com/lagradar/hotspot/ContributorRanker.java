@@ -51,6 +51,14 @@ public final class ContributorRanker {
     /** Share of server-wide weighted cost that counts as one dimension dominating. */
     private static final double IMBALANCE_SHARE = 0.75;
 
+    /**
+     * Ceiling on world-imbalance confidence.
+     *
+     * <p>Kept below what a strong spatial finding can reach. "The overworld is busy"
+     * is a far weaker lead than a specific area, so it must never outrank one.
+     */
+    private static final double MAX_IMBALANCE_CONFIDENCE = 0.43;
+
     private final LagRadarConfig config;
 
     public ContributorRanker(LagRadarConfig config) {
@@ -89,25 +97,33 @@ public final class ContributorRanker {
     /**
      * How much an area's evidence actually supports it.
      *
-     * <p>Correlated evidence is worth far more than size. A large static cluster
-     * tops out at weak evidence no matter how large it is, because "it is big" has
-     * never been a reason to believe it is why something changed.
+     * <p>Correlated evidence carries the most weight, because timing is the only
+     * signal that speaks to <em>why</em> rather than merely <em>what</em>.
+     *
+     * <p>Magnitude still counts for a good deal though, and an earlier version
+     * under-weighted it badly: on a live server an area holding 2,940 items and 480
+     * villagers during a genuine slowdown was reported as "weak evidence", which
+     * reads as Lag Radar not knowing what it had plainly found. Overwhelming
+     * concentration is strong evidence of <em>where the load is</em>. That is not the
+     * same as proof of cause, and the evidence grades on each reason carry that
+     * distinction — the confidence figure should not also be doing that job by
+     * pretending not to notice.
      */
     private double spatialConfidence(Hotspot hotspot, RankingInputs inputs) {
         double confidence = 0.25;
 
         if (hotspot.reasons().stream().anyMatch(r -> r.grade() == EvidenceGrade.CORRELATED)) {
-            confidence += 0.40;
+            confidence += 0.35;
         }
 
         double median = Math.max(inputs.census().serverMedianWeightedPerChunk(), 1.0);
         double perChunk = hotspot.score() / Math.max(hotspot.chunkCount(), 1);
-        confidence += Math.clamp(perChunk / (median * 40.0), 0.0, 0.20);
+        confidence += Math.clamp(perChunk / (median * 25.0), 0.0, 0.35);
 
         // Only meaningful while something is actually wrong. Listing areas on a
         // healthy server as if they were suspects would be alarmist.
         if (!inputs.degraded()) {
-            confidence -= 0.15;
+            confidence -= 0.20;
         }
         return confidence;
     }
@@ -183,31 +199,44 @@ public final class ContributorRanker {
 
     // ------------------------------------------------------------ world imbalance
 
+    /**
+     * Reports when one dimension carries a disproportionate share of the work.
+     *
+     * <p>Only meaningful as a <em>comparison</em>, which requires at least two
+     * dimensions that are actually carrying load. A live Paper server showed why:
+     * with the nether and end loaded but empty, this fired "100% of the load is in
+     * world" and outranked the genuine hotspot. That sentence is true, useless, and
+     * actively harmful when it displaces something actionable.
+     *
+     * <p>Also capped below the spatial ceiling, because knowing <em>which world</em>
+     * is busy is a much weaker lead than knowing which area.
+     */
     private void addWorldImbalance(List<Contributor> candidates, RankingInputs inputs) {
         if (!inputs.degraded() || !inputs.census().hasData()) {
             return;
         }
-        // "100% of the load is in world" is a vacuous observation on a single-world
-        // server, and it would crowd out contributors that actually say something.
-        if (inputs.census().allWorlds().size() < 2) {
+
+        List<WorldCensus> loaded = inputs.census().allWorlds().stream()
+                .filter(world -> world.totalWeighted() > 0.0 && world.chunksScanned() > 0)
+                .toList();
+        if (loaded.size() < 2) {
             return;
         }
 
-        double total = inputs.census().allWorlds().stream()
-                .mapToDouble(WorldCensus::totalWeighted)
-                .sum();
+        double total = loaded.stream().mapToDouble(WorldCensus::totalWeighted).sum();
         if (total <= 0.0) {
             return;
         }
 
-        for (WorldCensus world : inputs.census().allWorlds()) {
+        for (WorldCensus world : loaded) {
             double share = world.totalWeighted() / total;
-            if (share < IMBALANCE_SHARE) {
+            if (share < IMBALANCE_SHARE || share >= 0.999) {
                 continue;
             }
             candidates.add(Contributor.of(ContributorType.WORLD_IMBALANCE,
                     "Most activity is in " + world.world().name(),
-                    0.3 + Math.clamp((share - IMBALANCE_SHARE) * 1.2, 0.0, 0.2),
+                    Math.min(MAX_IMBALANCE_CONFIDENCE,
+                            0.28 + Math.clamp((share - IMBALANCE_SHARE) * 1.2, 0.0, 0.15)),
                     List.of(Reason.observed(String.format(Locale.ROOT,
                             "%s of the server's entity and block entity load is in %s",
                             Texts.percentText(share), world.world().name())))));
