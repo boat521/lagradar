@@ -105,4 +105,4 @@ implying the rest.
 - NeoForge. The platform SPI was designed with a third platform in mind.
 - Folia. Untested; region threading changes what "tick time" means.
 
-[1.0.0]: https://github.com/coldsnxp/lagradar/releases/tag/v1.0.0
+[1.0.0]: https://github.com/boat521/lagradar/releases/tag/v1.0.0

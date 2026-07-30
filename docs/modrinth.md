@@ -14,8 +14,8 @@ Paste the section below into the Modrinth project body.
 | Loaders | `paper` |
 | Game versions | `26.2` |
 | Licence | `Apache-2.0` |
-| Source | `https://github.com/coldsnxp/lagradar` |
-| Issues | `https://github.com/coldsnxp/lagradar/issues` |
+| Source | `https://github.com/boat521/lagradar` |
+| Issues | `https://github.com/boat521/lagradar/issues` |
 
 ---
 
